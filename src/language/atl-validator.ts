@@ -1,5 +1,5 @@
 import type { ValidationAcceptor, ValidationChecks } from 'langium';
-import type { AtlAstType, Person } from './generated/ast.js';
+import type { AtlAstType, Rule } from './generated/ast.js';
 import type { AtlServices } from './atl-module.js';
 
 /**
@@ -9,7 +9,7 @@ export function registerValidationChecks(services: AtlServices) {
     const registry = services.validation.ValidationRegistry;
     const validator = services.validation.AtlValidator;
     const checks: ValidationChecks<AtlAstType> = {
-        Person: validator.checkPersonStartsWithCapital
+        Rule: validator.checkThatRuleStartsWithCapital
     };
     registry.register(checks, validator);
 }
@@ -19,11 +19,11 @@ export function registerValidationChecks(services: AtlServices) {
  */
 export class AtlValidator {
 
-    checkPersonStartsWithCapital(person: Person, accept: ValidationAcceptor): void {
-        if (person.name) {
-            const firstChar = person.name.substring(0, 1);
+    checkThatRuleStartsWithCapital(rule: Rule, accept: ValidationAcceptor): void {
+        if (rule.name) {
+            const firstChar = rule.name.substring(0, 1);
             if (firstChar.toUpperCase() !== firstChar) {
-                accept('warning', 'Person name should start with a capital.', { node: person, property: 'name' });
+                accept('warning', 'Person name should start with a capital.', { node: rule, property: 'name' });
             }
         }
     }

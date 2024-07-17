@@ -1,4 +1,4 @@
-import type { Model } from '../language/generated/ast.js';
+import type { Unit } from '../language/generated/ast.js';
 import chalk from 'chalk';
 import { Command } from 'commander';
 import { AtlLanguageMetaData } from '../language/generated/module.js';
@@ -16,8 +16,8 @@ const packageContent = await fs.readFile(packagePath, 'utf-8');
 
 export const generateAction = async (fileName: string, opts: GenerateOptions): Promise<void> => {
     const services = createAtlServices(NodeFileSystem).Atl;
-    const model = await extractAstNode<Model>(fileName, services);
-    const generatedFilePath = generateJavaScript(model, fileName, opts.destination);
+    const unit = await extractAstNode<Unit>(fileName, services);
+    const generatedFilePath = generateJavaScript(unit, fileName, opts.destination);
     console.log(chalk.green(`JavaScript code generated successfully: ${generatedFilePath}`));
 };
 
