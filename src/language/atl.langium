@@ -51,7 +51,7 @@ CalledRule:
     'not_supported' name=ID; // TODO
 
 fragment RuleDefinition:
-     (isAbstract?='abstract')? (isRefining?='refining') 'rule' name=ID ('extends' superRule=[Rule:ID])?;
+     (isAbstract?='abstract')? (isRefining?='refining')? 'rule' name=ID ('extends' superRule=[Rule:ID])?;
 
 MatchedRule:
     (isNoDefault?='nodefault')? RuleDefinition '{'
@@ -81,9 +81,9 @@ OutPattern:
 OutPatternElement:
     varName=ID ':' type=OclType
     ('mapsTo' sourceElement=[InPatternElement:ID])?
-    '('
+    ('('
         (bindings+=Binding (',' bindings+=Binding)*)?
-    ')';
+    ')')?;
     // todo 'in', reverse binding
 
 Binding:
@@ -108,19 +108,13 @@ NotExp infers OclExpression:
     CallExp | ({infer OperatorCallExp.source=current} operationName=('not' | '-'));
 
 CallExp infers OclExpression:
-    PrimaryOclExp (('.' (OperationCallExp | NavigationOrAttributeCallExp)) | ('->' (IteratorExp | IterateExp | CollectionOperationCallExp)))*;
-
-OperationCallExp infers OclExpression:
-    operationName=ID '(' (arguments+=OclExpression (',' arguments+=OclExpression)*)? ')';
-
-NavigationOrAttributeCallExp infers OclExpression:
-    name=ID;
-
-IteratorExp infers OclExpression:
-    name=ID '(' iterators+=Iterator (',' iterators+=Iterator)* '|' body=OclExpression ')';
-
-IterateExp infers OclExpression:
-    'iterate' '(' iterators+=Iterator (',' iterators+=Iterator)* ';' result=VariableDeclaration '|' body=OclExpression ')';
+    PrimaryOclExp (
+        ({infer OperationCallExp.source=current} '.' operationName=ID '(' (arguments+=OclExpression (',' arguments+=OclExpression)*)? ')') |
+        ({infer NavigationOrAttributeCallExp.source=current} '.' name=ID) |
+        ({infer IteratorExp.source=current} '->' name=ID '(' iterators+=Iterator (',' iterators+=Iterator)* '|' body=OclExpression ')') |
+        ({infer IterateExp.source=current} '->' 'iterate' '(' iterators+=Iterator (',' iterators+=Iterator)* ';' result=VariableDeclaration '|' body=OclExpression ')') |
+        ({infer CollectionOperationCallExp.source=current} '->' operationName=ID '(' (arguments+=OclExpression (',' arguments+=OclExpression)*)? ')')
+    )*;
 
 Iterator:
     varName=ID;
@@ -128,71 +122,71 @@ Iterator:
 PrimaryOclExp infers OclExpression:
     VariableExp | OclUndefinedExp | PrimitiveExp | IfExp | SuperExp | EnumLiteralExp | CollectionExp | MapExp | TupleExp | OclType | '(' OclExpression ')';
 
-VariableExp infers OclExpression:
+VariableExp:
     referedVariable=ID; //TODO cross reference
 
 OclUndefinedExp returns string: 'OclUndefined';
 
-PrimitiveExp infers OclExpression:
+PrimitiveExp:
     NumericExp | BooleanExp | StringExp;
 
-NumericExp infers OclExpression:
+NumericExp:
     IntegerExp | RealExp;
 
-IntegerExp infers OclExpression:
+IntegerExp:
     integerSymbol=INT;
 
-RealExp infers OclExpression:
+RealExp:
     realSymbol=REAL;
 
-BooleanExp infers OclExpression:
+BooleanExp:
     (booleanSymbol?='true')|'false';
 
-StringExp infers OclExpression:
+StringExp:
     stringSymbol=STRING;
 
-IfExp infers OclExpression:
+IfExp:
     'if' condition=OclExpression 'then' thenExpression=OclExpression 'else' elseExpression=OclExpression 'endif';
 
 SuperExp returns string: 'super';
 
 EnumLiteralExp returns string: '#' ID;
 
-LetExp infers OclExpression:
+LetExp:
     'let' variableDeclaration=VariableDeclaration 'in' in_=OclExpression;
 
 VariableDeclaration:
     varName=ID ':' type=OclType '=' initExpression=OclExpression;
 
-CollectionExp infers OclExpression:
+CollectionExp:
     SequenceExp | SetExp | OrderedSetExp | BagExp;
 
-SequenceExp infers OclExpression:
+SequenceExp:
     'Sequence' '{' (elements+=OclExpression (',' elements+=OclExpression)*)? '}';
 
-SetExp infers OclExpression:
+SetExp:
     'Set' '{' (elements+=OclExpression (',' elements+=OclExpression)*)? '}';
 
-OrderedSetExp infers OclExpression:
+OrderedSetExp:
     'OrderedSet' '{' (elements+=OclExpression (',' elements+=OclExpression)*)? '}';
 
-BagExp infers OclExpression:
+BagExp:
     'Bag' '{' (elements+=OclExpression (',' elements+=OclExpression)*)? '}';
 
-MapExp infers OclExpression:
+MapExp:
     'Map' '{' (elements+=MapElement (',' elements+=MapElement)*)? '}';
 
 MapElement:
     '(' key=OclExpression ',' value=OclExpression ')';
 
-TupleExp infers OclExpression:
+TupleExp:
     'Tuple' '{' (elements+=TuplePart (',' elements+=TuplePart)*)? '}';
 
 TuplePart:
     name=ID (':' type=OclType)? '=' initExpression=OclExpression;
 
 OclModel:
-    name=ID ':' metamodel=ID;
+    name_=ID ':' name=ID;
 
 OclModelElement:
     model=[OclModel:ID] '!' name=ID;
@@ -237,7 +231,7 @@ OrderedSetType: name='OrderedSet' ElementType;
 BagType: name='Bag' ElementType;
 
 hidden terminal WS: /\s+/;
-terminal ID: /[_a-zA-Z][\w_]*/;
+terminal ID: /[_a-zA-Z][\w_]*/ | /"(\\.|[^'\\])*"/;
 terminal INT returns number: /[0-9]+/;
 terminal REAL returns number: INT '.' INT;
 terminal STRING: /'(\\.|[^'\\])*'/;
