@@ -12,7 +12,7 @@ export const setupConfigExtended = (): UserConfig => {
             editorAppConfig: {
                 $type: 'extended',
                 languageId: 'atl',
-                code: `// ATL is running in the web!`,
+                code: `-- ATL is running in the web!`,
                 useDiffEditor: false,
                 extensions: [{
                     config: {
