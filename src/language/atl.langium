@@ -51,10 +51,10 @@ CalledRule:
     'not_supported' name=ID; // TODO
 
 fragment RuleDefinition:
-     (isAbstract?='abstract')? (isRefining?='refining')? 'rule' name=ID ('extends' superRule=[Rule:ID])?;
+     isAbstract?='abstract'? isRefining?='refining'? 'rule' name=ID ('extends' superRule=[Rule:ID])?;
 
 MatchedRule:
-    (isNoDefault?='nodefault')? RuleDefinition '{'
+    isNoDefault?='nodefault'? RuleDefinition '{'
         inPattern=InPattern
         outPattern=OutPattern
     '}'
@@ -62,7 +62,7 @@ MatchedRule:
 
 
 LazyMatchedRule:
-    (isUnique?='unique')? 'lazy' RuleDefinition '{'
+    isUnique?='unique'? 'lazy' RuleDefinition '{'
         inPattern=InPattern
         outPattern=OutPattern
     '}'
@@ -231,9 +231,9 @@ OrderedSetType: name='OrderedSet' ElementType;
 BagType: name='Bag' ElementType;
 
 hidden terminal WS: /\s+/;
-terminal ID: /[_a-zA-Z][\w_]*/ | /"(\\.|[^'\\])*"/;
+terminal ID: /[_a-zA-Z][\w_]*|"(\\.|[^'\\])*"/;
+terminal REAL returns number: /[0-9]*\.[0-9]+/;
 terminal INT returns number: /[0-9]+/;
-terminal REAL returns number: INT '.' INT;
 terminal STRING: /'(\\.|[^'\\])*'/;
 
 hidden terminal SL_COMMENT: /--[^\n\r]*/;
