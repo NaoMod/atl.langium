@@ -1,0 +1,15 @@
+{
+    "projectName": "Atl",
+    "languages": [{
+        "id": "atl",
+        "grammar": "src/language/atl.langium",
+        "fileExtensions": [".atl"],
+        "textMate": {
+            "out": "../vscode/syntaxes/atl.tmLanguage.json"
+        },
+        "monarch": {
+            "out": "../vscode/syntaxes/atl.monarch.ts"
+        }
+    }],
+    "out": "src/language/generated"
+}

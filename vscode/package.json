@@ -1,0 +1,74 @@
+{
+    "name": "atl-vscode",
+    "displayName": "atl-vscode",
+    "description": "vscode extension for the ATL language",
+    "publisher": "naomod",
+    "icon": "icon.png",
+    "repository": {
+        "type": "git",
+        "url": "https://git.kher.nl/aof/atl.langium/"},
+    "version": "0.0.3",
+    "files": [
+        "out"
+    ],
+    "type": "commonjs",
+    "scripts": {
+        "clean": "shx rm -rf out *.tsbuildinfo",
+        "compile:tsc": "tsc -b tsconfig.json",
+        "compile:esbuild": "node esbuild.mjs",
+        "compile": "npm run compile:tsc && npm run compile:esbuild",
+        "watch:tsc": "tsc -b tsconfig.json --watch",
+        "watch:esbuild": "tsc -b tsconfig.json --watch && node esbuild.mjs --watch",
+        "watch": "concurrently -n tsc,vscode -c blue,green \"npm run watch:tsc\" \"npm run watch:esbuild\"",
+        "build": "npm run clean && npm run compile",
+        "package": "node esbuild.mjs --minify",
+        "vscode:prepublish": "npm run clean && npm run build && npm run package"
+    },
+    "dependencies": {
+        "atl-langium": "~0.0.1"
+    },
+    "devDependencies": {
+        "@types/vscode": "~1.85.0",
+        "esbuild": "^0.23.0"
+    },
+    "volta": {
+        "node": "18.19.1",
+        "npm": "10.2.4"
+    },
+    "engines": {
+        "vscode": "^1.85.0",
+        "node": ">=18.0.0"
+    },
+    "categories": [
+        "Programming Languages"
+    ],
+    "contributes": {
+        "languages": [
+            {
+                "id": "atl",
+                "aliases": [
+                    "ATL",
+                    "atl"
+                ],
+                "extensions": [
+                    ".atl"
+                ],
+                "configuration": "./language-configuration.json"
+            }
+        ],
+        "grammars": [
+            {
+                "language": "atl",
+                "scopeName": "source.atl",
+                "path": "./syntaxes/atl.tmLanguage.json"
+            }
+        ]
+    },
+    "activationEvents": [
+        "onLanguage:atl"
+    ],
+    "vsce": {
+        "dependencies": false
+    },
+    "main": "./out/main.js"
+}
