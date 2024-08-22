@@ -9,7 +9,11 @@
         "url": "https://git.kher.nl/aof/atl.langium/"},
     "version": "0.0.3",
     "files": [
-        "out"
+        "out/*",
+        "syntaxes/*",
+        "LICENSE.txt",
+        "icon.png",
+        "language-configuration.json"
     ],
     "type": "commonjs",
     "scripts": {

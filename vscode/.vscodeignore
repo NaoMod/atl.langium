@@ -1,6 +1,0 @@
-.gitignore
-
-**/node_modules/**
-**/*.ts
-**/tsconfig.json
-**/tsconfig.tsbuildinfo
