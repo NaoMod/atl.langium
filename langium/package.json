@@ -7,38 +7,38 @@
     "main": "./lib/index.js",
     "module": "./lib/index.js",
     "exports": {
-      ".": {
-        "types": "./lib/index.d.ts",
-        "default": "./lib/index.js"
-      },
-      "./interpreter": {
-        "types": "./lib/interpreter.d.ts",
-        "default": "./lib/interpreter.js"
-      },
-      "./ls-vscode": {
-        "types": "./lib/language/main.d.ts",
-        "default": "./lib/language/main.js"
-      },
-      "./ls-browser": {
-        "types": "./lib/language/main-browser.d.ts",
-        "default": "./lib/language/main-browser.js"
-      }
+        ".": {
+            "types": "./lib/index.d.ts",
+            "default": "./lib/index.js"
+        },
+        "./interpreter": {
+            "types": "./lib/interpreter.d.ts",
+            "default": "./lib/interpreter.js"
+        },
+        "./ls-vscode": {
+            "types": "./lib/language/main.d.ts",
+            "default": "./lib/language/main.js"
+        },
+        "./ls-browser": {
+            "types": "./lib/language/main-browser.d.ts",
+            "default": "./lib/language/main-browser.js"
+        }
     },
     "typesVersions": {
-      "*": {
-        ".": [
-          "lib/index"
-        ],
-        "interpreter": [
-          "lib/interpreter"
-        ],
-        "ls-vscode": [
-          "lib/language/main"
-        ],
-        "ls-browser": [
-          "lib/language/main-browser"
-        ]
-      }
+        "*": {
+            ".": [
+                "lib/index"
+            ],
+            "interpreter": [
+                "lib/interpreter"
+            ],
+            "ls-vscode": [
+                "lib/language/main"
+            ],
+            "ls-browser": [
+                "lib/language/main-browser"
+            ]
+        }
     },
     "files": [
         "lib",
@@ -52,7 +52,8 @@
     },
     "devDependencies": {
         "@types/node": "^18.0.0",
-        "langium-cli": "~3.1.0"
+        "langium-cli": "~3.1.0",
+        "vitest": "^2.0.5"
     },
     "volta": {
         "node": "18.19.1",

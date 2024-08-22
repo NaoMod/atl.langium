@@ -15,13 +15,14 @@
     },
     "scripts": {
         "clean": "npm run clean --workspaces",
-        "compile": "npm run compile --workspaces",
+        "compile": "npm run compile --workspace langium --workspace vscode",
         "watch": "npm run clean && concurrently -n tsc,langium,vscode -c blue,cyan,magenta \"tsc --build tsconfig.build.json --watch --verbose\" \"npm run watch:langium\" \"npm run watch:esbuild\"",
         "watch:langium": "npm run watch:langium --workspace langium",
         "watch:esbuild": "npm run watch:esbuild --workspace vscode",
         "build": "npm run clean && npm run compile",
         "lint": "eslint **/src/**/*.ts",
-        "vscode:prepublish": "npm run lint && npm run vscode:prepublish --workspace vscode"
+        "vscode:prepublish": "npm run lint && npm run vscode:prepublish --workspace vscode",
+        "vscode:package": "npm run vscode:package --workspace vscode"
     },
     "volta": {
         "node": "20.11.0",
@@ -29,6 +30,7 @@
     },
     "workspaces": [
         "langium",
-        "vscode"
+        "vscode",
+        "web"
     ]
 }
