@@ -1,6 +1,7 @@
 import type { ValidationAcceptor, ValidationChecks } from 'langium';
-import { isRule, type AtlAstType, type Rule, type OutPatternElement, isOutPatternElement } from './generated/ast.js';
+import { isRule, type AtlAstType, type Rule, type OclModelElement, type OutPatternElement, isOutPatternElement } from './generated/ast.js';
 import type { AtlServices } from './atl-module.js';
+import type { Metamodels } from '../metamodel/metamodels.js';
 
 /**
  * Register custom validation checks.
@@ -10,6 +11,7 @@ export function registerValidationChecks(services: AtlServices) {
     const validator = services.validation.AtlValidator;
     const checks: ValidationChecks<AtlAstType> = {
         Rule: [validator.checkThatRuleStartsWithCapital, validator.checkThatRulesHaveUniqueNames],
+        OclModelElement: validator.checkThatClassExists,
         OutPatternElement: [validator.checkThatOutPatternElementHaveUniqueName]
     };
     registry.register(checks, validator);
@@ -19,6 +21,19 @@ export function registerValidationChecks(services: AtlServices) {
  * Implementation of custom validations.
  */
 export class AtlValidator {
+
+    private readonly metamodels: Metamodels;
+
+    constructor(services: AtlServices) {
+        this.metamodels = services.shared.metamodel.Metamodels;
+    }
+
+    checkThatClassExists(element: OclModelElement, accept: ValidationAcceptor): void {
+        const metamodel = this.metamodels.get(element, element.metamodel.$refText);
+        if (metamodel && element.name && !metamodel.find(element.name)) {
+            accept('error', `The metamodel '${element.metamodel.$refText}' has no class '${element.name}'.`, { node: element, property: 'name' });
+        }
+    }
 
     checkThatRuleStartsWithCapital(rule: Rule, accept: ValidationAcceptor): void {
         if (rule.name) {
