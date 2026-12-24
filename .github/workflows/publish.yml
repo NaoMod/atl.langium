@@ -1,0 +1,26 @@
+# Publishes the extension on the Visual Studio Marketplace, which accepts GitHub Actions without a
+# stored token, but not GitLab. The rest of the CI is in .gitlab-ci.yml. See "Release" in README.md.
+name: Publish
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+jobs:
+  visual-studio-marketplace:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Check that the tag is the version of the extension
+        run: test "$GITHUB_REF_NAME" = "v$(node -p 'require("./vscode/package.json").version')"
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run build
+      - run: npm test --workspace langium
+      - run: npm run vscode:package
+      - run: npx vsce publish --oidc --skip-duplicate --packagePath vscode/atl-vscode.vsix

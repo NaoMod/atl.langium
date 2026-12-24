@@ -1,0 +1,54 @@
+# Branches: build and test. Tags vX.Y.Z: also publish the extension on Open VSX. GitHub publishes it on
+# the Visual Studio Marketplace: .github/workflows/publish.yml. See "Release" in README.md.
+workflow:
+  auto_cancel:
+    on_new_commit: interruptible
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/
+    - if: $CI_COMMIT_BRANCH
+
+stages: [check, publish]
+
+image: node:24-slim
+
+default:
+  tags: [tubul]
+  cache:
+    key: npm
+    paths: [.npm]
+  before_script:
+    # Without the scripts of the packages: the job that publishes has a token
+    - npm ci --ignore-scripts --no-audit --no-fund --cache .npm --prefer-offline
+
+check:
+  stage: check
+  interruptible: true
+  script:
+    - |
+      version=$(node -p 'require("./vscode/package.json").version')
+      if [ -n "$CI_COMMIT_TAG" ] && [ "$CI_COMMIT_TAG" != "v$version" ]; then
+        echo "The tag is $CI_COMMIT_TAG, but the version in vscode/package.json is $version"
+        exit 1
+      fi
+    - npm run build
+    - npm run lint
+    - npm test --workspace langium -- --reporter=default --reporter=junit --outputFile.junit="$CI_PROJECT_DIR/junit.xml"
+    - npm run vscode:package
+  artifacts:
+    when: always
+    expire_in: 1 month
+    paths: [vscode/atl-vscode.vsix]
+    reports:
+      junit: junit.xml
+
+open-vsx:
+  stage: publish
+  rules:
+    - if: $CI_COMMIT_TAG
+  script:
+    - |
+      if [ -z "$OVSX_PAT" ]; then
+        echo "Set OVSX_PAT: see README.md"
+        exit 1
+      fi
+      npx ovsx publish --skip-duplicate --packagePath vscode/atl-vscode.vsix

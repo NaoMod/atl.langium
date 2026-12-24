@@ -1,16 +1,31 @@
 {
     "name": "atl-vscode",
-    "displayName": "atl-vscode",
-    "description": "vscode extension for the ATL language",
+    "displayName": "ATL",
+    "description": "Language support for ATL, the model transformation language: completion, navigation, types and errors",
     "publisher": "naomod",
     "icon": "icon.png",
     "repository": {
         "type": "git",
-        "url": "https://git.kher.nl/aof/atl.langium/"},
-    "version": "0.0.4",
+        "url": "https://git.kher.nl/aof/atl.langium.git"
+    },
+    "homepage": "https://git.kher.nl/aof/atl.langium",
+    "bugs": {
+        "url": "https://git.kher.nl/aof/atl.langium/-/issues"
+    },
+    "license": "MIT",
+    "keywords": [
+        "ATL",
+        "ATOL",
+        "ATLc",
+        "EMF",
+        "model transformation"
+    ],
+    "version": "0.1.0",
     "files": [
         "out/*",
-        "syntaxes/*",
+        "syntaxes/*.json",
+        "README.md",
+        "CHANGELOG.md",
         "LICENSE.txt",
         "icon.png",
         "language-configuration.json"
@@ -26,14 +41,17 @@
         "watch": "concurrently -n tsc,vscode -c blue,green \"npm run watch:tsc\" \"npm run watch:esbuild\"",
         "build": "npm run clean && npm run compile",
         "package": "node esbuild.mjs --minify",
-        "vscode:prepublish": "npm run clean && npm run build && npm run package"
+        "vscode:prepublish": "npm run clean && npm run build && npm run package",
+        "vscode:package": "vsce package --no-dependencies --out atl-vscode.vsix"
     },
     "dependencies": {
         "atl-langium": "~0.0.1"
     },
     "devDependencies": {
         "@types/vscode": "~1.85.0",
-        "esbuild": "^0.23.0"
+        "@vscode/vsce": "4.1.1",
+        "esbuild": "^0.23.0",
+        "ovsx": "1.5.0"
     },
     "volta": {
         "node": "18.19.1",
