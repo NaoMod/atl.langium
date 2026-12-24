@@ -90,7 +90,7 @@ rule R(
 });
 
 test('members of thisModule', () => checkTargets(`${HEADER}
-helper def : a : Integer = thisModule.f@2(1) + thisModule.a@1 + self.a@?;
+helper def : a : Integer = thisModule.f@2(1) + thisModule.a@1 + self.a@1;
 helper def : f(x : Integer) : Integer = thisModule.Lazy@4(1) + thisModule.Called@5() + thisModule.Matched@?(1);
 helper context A!C def : b : Integer = thisModule.b@?;
 lazy rule Lazy { from s : A!C to t : B!D }

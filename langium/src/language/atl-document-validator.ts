@@ -1,12 +1,10 @@
 import { type AstNode, AstUtils, DefaultDocumentValidator, type DiagnosticInfo, type LangiumDocument, type LinkingError, type ValidationOptions } from 'langium';
 import { type Diagnostic, DiagnosticSeverity } from 'vscode-languageserver-types';
-import { isModule, isVariableExp } from './generated/ast.js';
+import { isModule } from './generated/ast.js';
 import { type Metamodels, metamodelDeclarations } from '../metamodel/metamodels.js';
+import { INFERRED } from '../typing/typing.js';
 import type { AtlServices } from './atl-module.js';
-import { isSvgElement, PREDEFINED_VARIABLES } from './atl-scope-provider.js';
-
-/** ATOL infers the types that are written `INFER!…`. */
-const INFERRED = 'INFER';
+import { svgElements, PREDEFINED_VARIABLES } from './atl-scope-provider.js';
 
 export class AtlDocumentValidator extends DefaultDocumentValidator {
 
@@ -40,7 +38,7 @@ export function describe({ container, property, reference }: LinkingError, root:
     const name = reference.$refText;
     switch (property) {
         case 'referredVariable':
-            return PREDEFINED_VARIABLES.includes(name) || isVariableExp(container) && isSvgElement(container)
+            return PREDEFINED_VARIABLES.includes(name) || svgElements(container).has(name)
                 ? undefined
                 : ['error', `Variable '${name}' is not defined.`];
         // ATL does not require the declaration of a metamodel. Queries and libraries have no place for it, and a module

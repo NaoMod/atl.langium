@@ -66,6 +66,22 @@ export class Classifier implements Named {
         return [...result];
     }
 
+    /** The direct and indirect super types, those of the last direct one first. */
+    get superTypes(): Classifier[] {
+        const result = new Set<Classifier>();
+        const seen = new Set<Classifier>([this]);
+        const addSuperTypes = (c: Classifier) => c.superTypeRefs.forEach(ref => {
+            const superType = ref();
+            if (superType && !seen.has(superType)) {
+                seen.add(superType);
+                addSuperTypes(superType);
+                result.add(superType);
+            }
+        });
+        addSuperTypes(this);
+        return [...result].reverse();
+    }
+
     /** Whether a super type is in a metamodel that was not found: the class can then have other members. */
     get isIncomplete(): boolean {
         return this.hierarchy.some(c => c.superTypeRefs.some(ref => !ref()));

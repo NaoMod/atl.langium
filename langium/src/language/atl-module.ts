@@ -5,11 +5,13 @@ import { AtlDocumentValidator } from './atl-document-validator.js';
 import { AtlCompletionProvider } from './atl-completion-provider.js';
 import { AtlDefinitionProvider } from './atl-definition-provider.js';
 import { AtlDocumentBuilder } from './atl-document-builder.js';
+import { AtlHoverProvider } from './atl-hover-provider.js';
 import { AtlNameProvider, AtlScopeComputation } from './atl-names.js';
 import { AtlScopeProvider } from './atl-scope-provider.js';
 import { AtlValueConverter } from './atl-value-converter.js';
 import { AtlDocumentUpdateHandler, AtlWorkspaceManager } from './atl-workspace.js';
 import { Metamodels } from '../metamodel/metamodels.js';
+import { Typings } from '../typing/typings.js';
 import { AtlValidator, registerValidationChecks } from './atl-validator.js';
 
 /**
@@ -18,6 +20,9 @@ import { AtlValidator, registerValidationChecks } from './atl-validator.js';
 export type AtlAddedServices = {
     validation: {
         AtlValidator: AtlValidator
+    }
+    typing: {
+        Typings: Typings
     }
 }
 
@@ -51,11 +56,15 @@ export const AtlModule: Module<AtlServices, PartialLangiumServices & AtlAddedSer
     },
     lsp: {
         CompletionProvider: services => new AtlCompletionProvider(services),
-        DefinitionProvider: services => new AtlDefinitionProvider(services)
+        DefinitionProvider: services => new AtlDefinitionProvider(services),
+        HoverProvider: services => new AtlHoverProvider(services)
     },
     validation: {
         DocumentValidator: services => new AtlDocumentValidator(services),
         AtlValidator: services => new AtlValidator(services)
+    },
+    typing: {
+        Typings: services => new Typings(services)
     }
 };
 
@@ -103,7 +112,8 @@ export function createAtlServices(context: DefaultSharedModuleContext): {
     );
     shared.ServiceRegistry.register(Atl);
     registerValidationChecks(Atl);
-    // Created now, as it listens to the builds
+    // Created now, as they listen to the builds
+    Atl.typing.Typings;
     shared.workspace.WorkspaceManager;
     if (!context.connection) {
         // We don't run inside a language server
