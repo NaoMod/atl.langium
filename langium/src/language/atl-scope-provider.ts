@@ -95,7 +95,7 @@ export function isAnyMatchedRule(node: unknown): node is ast.AnyMatchedRule {
 }
 
 /** The variables that a node declares for one of its children. */
-function declaredVariables(container: AstNode, child: AstNode): ast.Variable[] {
+export function declaredVariables(container: AstNode, child: AstNode): ast.Variable[] {
     if (ast.isLetExp(container)) {
         return child === container.in_ ? [container.variableDeclaration] : [];
     }
@@ -145,6 +145,12 @@ function models(node: AstNode): ast.OclModel[] {
 
 function rules(node: AstNode): ast.Rule[] {
     return moduleOf(node)?.elements.filter(ast.isRule) ?? [];
+}
+
+/** The compiler that a file chooses with `-- @atlcompiler`, such as `atl2010` or `emftvm`. ATOL and ATLc have none. */
+export function compilerOf(node: AstNode): string | undefined {
+    const text = AstUtils.findRootNode(node).$document?.textDocument.getText() ?? '';
+    return /^[ \t]*--[ \t]*@atlcompiler[ \t]+(\S+)/m.exec(text)?.[1].toLowerCase();
 }
 
 export function helpers(unit: ast.Unit): ast.Helper[] {

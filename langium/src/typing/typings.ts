@@ -1,14 +1,11 @@
 import { type AstNode, AstUtils, DocumentState, URI } from 'langium';
 import type { AtlServices } from '../language/atl-module.js';
-import { SIGNATURES_SCHEME, visibleUnits } from '../language/atl-scope-provider.js';
+import { compilerOf, SIGNATURES_SCHEME, visibleUnits } from '../language/atl-scope-provider.js';
 import * as ast from '../language/generated/ast.js';
 import type { Metamodel } from '../metamodel/model.js';
 import { ENGINE_SIGNATURES } from './engine-signatures.js';
 import { ATOL_SIGNATURES, OCL_SIGNATURES } from './signatures.js';
 import { Typing } from './typing.js';
-
-/** `-- @atlcompiler` chooses a compiler of ATL, which does not have the operations of ATOL. */
-const ATL_COMPILER = /^[ \t]*--[ \t]*@atlcompiler\b/m;
 
 /** Gives the types of the units. They are inferred again after each change of the workspace. */
 export class Typings {
@@ -36,8 +33,8 @@ export class Typings {
     private create(unit: ast.Unit): Typing {
         this.libraries ??= { atl: this.parse('ATL', OCL_SIGNATURES + ENGINE_SIGNATURES.trimStart()), atol: this.parse('ATOL', ATOL_SIGNATURES) };
         const { atl, atol } = this.libraries;
-        const isAtl = ATL_COMPILER.test(unit.$document?.textDocument.getText() ?? '');
-        const signatures = isAtl ? [atl] : [atl, atol];
+        // The compilers of ATL do not have the operations of ATOL
+        const signatures = compilerOf(unit) ? [atl] : [atl, atol];
         return new Typing({
             units: visibleUnits(unit),
             signatures,

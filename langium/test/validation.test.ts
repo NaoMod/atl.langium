@@ -39,13 +39,97 @@ describe('Models and metamodels', () => {
 
 describe('Rules', () => {
     test('the target patterns of a rule have distinct names', async () => {
-        const message = 'Out patterns in a rule must have a unique variable name.';
+        const message = "An element or a variable named 'b' is already declared in this rule.";
         expect(await diagnose(`${HEADER}
             rule A { from a : MMA!C to b : MMB!D, b : distinct MMB!D foreach (e in a.x) }`)).toEqual([message, message]);
     });
     test('called rules count in the unique names', async () => {
         const message = 'Rule names must be unique.';
         expect(await diagnose(`${HEADER} entrypoint rule A() { } rule A { from a : MMA!C }`)).toEqual([message, message]);
+    });
+});
+
+/** The diagnostics, each with its severity: E for an error, W for a warning. */
+async function report(source: string): Promise<string[]> {
+    const document = await parse(source, { validation: true });
+    expect(document.parseResult.parserErrors).toEqual([]);
+    return (document.diagnostics ?? []).map(d => `${d.severity === 1 ? 'E' : 'W'} ${d.message}`);
+}
+
+const RULE = 'rule A { from a : MMA!C to b : MMB!D';
+
+describe('Rules of the compilers', () => {
+    test.each([
+        // names
+        ['module M; create OUT : MMB, OUT : MMB from IN : MMA;', Array(2).fill("E The model 'OUT' is already declared.")],
+        [`${HEADER} helper def : f(i : Integer) : Integer = 1; helper def : f(j : Integer) : Integer = 2;`,
+            Array(2).fill("E The helper 'f' is already declared with the same context and parameters.")],
+        [`${HEADER} helper def : f(i : Integer, i : Integer) : Integer = 1;`, Array(2).fill("E The parameter 'i' is already declared in this operation.")],
+        [`${HEADER} rule A { from a : MMA!C using { a : Integer = 1; } to b : MMB!D }`,
+            Array(2).fill("E An element or a variable named 'a' is already declared in this rule.")],
+        ['query Q = Sequence {1}->forAll(e, e | true);', Array(2).fill("E A variable named 'e' is already declared in this loop.")],
+        ['query Q = Sequence {1}->select(e, f | true);', ["E The iterator 'select' accepts a single variable."]],
+        ['query Q = let self : Integer = 1 in 2;', ["E 'self' is not a valid name for a variable."]],
+        ['query Q = let x : Integer = 1 in Sequence {1}->collect(x | x);', ["W The variable 'x' hides another one."]],
+        // self and super
+        [`${HEADER} ${RULE} (x <- self) }`, ["E 'self' cannot be used in a rule."]],
+        ['library L; helper def : f() : OclAny = self;', ["W 'self' should only be used in a helper with a context."]],
+        ['-- @atlcompiler emftvm\nlibrary L; helper def : f() : OclAny = self;', ["E 'self' should only be used in a helper with a context."]],
+        ['library L; helper def : f() : OclAny = super.f();', ["E 'super' can only be used in a helper with a context."]],
+        // resolveTemp
+        [`${HEADER} rule A { from a : MMA!C (thisModule.resolveTemp(a, 'b').oclIsUndefined()) to b : MMB!D }`,
+            ["E 'resolveTemp' cannot be called in a source pattern: the rules are not applied yet."]],
+        [`${HEADER} helper context MMA!C def : r : OclAny = thisModule.resolveTemp(self, 'b');`, ["E 'resolveTemp' cannot be called in an attribute."]],
+        [`-- @atlcompiler emftvm\n${HEADER} helper context MMA!C def : r : OclAny = thisModule.resolveTemp(self, 'b');`, []],
+        // rules
+        [`${HEADER} ${RULE} do { 1 <- 2; } }`, ['E Only a property, an attribute or a variable can be assigned.']],
+        [`${HEADER} rule A { from a : MMA!C to b : MMA!D }`, ["E No target model of the module has the metamodel 'MMA'."]],
+        [`-- @atlcompiler emftvm\n${HEADER} rule A { from a : MMA!C to b : distinct MMB!D foreach (e in a.x) }`,
+            ["E EMFTVM does not support 'distinct … foreach'."]],
+        [`-- @atlcompiler atl2010\n${HEADER} rule A { from a : MMA!C to b : distinct MMB!D foreach (e in a.x) }`,
+            ["W 'distinct … foreach' is deprecated: use a lazy rule."]],
+        ['-- @atlcompiler atl2010\nlibrary L; helper context Sequence(Integer) def : f() : Integer = 1;',
+            ['E This compiler does not support helpers on collections.']]
+    ])('%s', async (source, expected) => {
+        expect(await report(source)).toEqual(expected);
+    });
+    test.each([
+        'library L; helper context MMA!C def : f() : Integer = 1; helper context MMA!D def : f() : Integer = 2;',
+        'library L; helper def : f(i : Integer) : Integer = 1; helper def : f(s : String) : Integer = 2;',
+        'library L; helper def : a : Integer = 1; helper def : a() : Integer = 1;',
+        'library L; helper context Sequence(Integer) def : f() : Integer = 1;',
+        'query Q = Sequence {1}->collect(x | x)->collect(x | x);',
+        `${HEADER} ${RULE} do { b.x <- 1; } }`,
+        `${HEADER} rule A { from a : MMA!C to b : distinct MMB!D foreach (e in a.x) }`,
+        'library L; helper def : f() : Integer = thisModule.definedByTheModule();'
+    ])('accepted: %s', async source => {
+        expect(await report(source)).toEqual([]);
+    });
+});
+
+describe('Types', () => {
+    test.each([
+        ["helper def : f() : Integer = 'x';", ["E The result of 'f' is a String, but an Integer is expected."]],
+        ['helper def : a : String = 1;', ["E The value of 'a' is an Integer, but a String is expected."]],
+        ['helper def : f() : Integer = if 1 then 2 else 3 endif;', ['E The condition is an Integer, but a Boolean is expected.']],
+        // only the branch that is wrong
+        ["helper def : f() : Integer = if true then 2 else 'x' endif;", ["E The result of 'f' is a String, but an Integer is expected."]],
+        ["helper def : f() : Integer = let x : Integer = 'x' in x;", ["E The value of 'x' is a String, but an Integer is expected."]],
+        ["helper def : f() : Sequence(Integer) = Sequence {1, 'x'};", ["E An element of the result of 'f' is a String, but an Integer is expected."]],
+        ['helper def : f() : Sequence(Integer) = Sequence {1}->select(e | e);', ["E The body of 'select' is an Integer, but a Boolean is expected."]],
+        // a Set is not a Sequence, but a Collection may be one
+        ['helper def : f() : Sequence(Integer) = Set {1};', ["E The result of 'f' is a Set(Integer), but a Sequence(Integer) is expected."]],
+        ['helper def : f(c : Collection(Integer)) : Sequence(Integer) = c;', ["W The result of 'f' is a Collection(Integer), but a Sequence(Integer) is expected."]],
+        // ATOL has this operation, but ATL does not
+        ['helper def : f() : Integer = Set {1}->first();', []],
+        ['helper def : f() : Integer = Set {1}->first(); -- comment\n-- @atlcompiler emftvm\n',
+            ["E Operation 'first' is called with Set(Integer), but expects Sequence(OclAny) or OrderedSet(OclAny)."]],
+        ["helper def : f() : Integer = 'x'.unknown();", ["W There is no operation 'unknown()' on String."]],
+        ['helper def : f() : Integer = 1;', []],
+        ['helper def : f() : Real = 1;', []],
+        ["helper def : f() : Integer = 'only for typing';", []]
+    ])('%s', async (source, expected) => {
+        expect(await report(`${HEADER} ${source}`)).toEqual(expected);
     });
 });
 

@@ -30,4 +30,17 @@ context Collection(TP!E) def: asMap() : Map(TP!Unknown, TP!Unknown)
 context Sequence(TP!E) def: "-"(o : Collection(TP!E)) : Sequence(TP!E)
 context OrderedSet(TP!E) def: "-"(o : Collection(TP!E)) : OrderedSet(TP!E)
 context Bag(TP!E) def: "-"(o : Collection(TP!E)) : Bag(TP!E)
+context Sequence(TP!E) def: includingAll(o : Collection(TP!E)) : Sequence(TP!E)
+context OrderedSet(TP!E) def: includingAll(o : Collection(TP!E)) : OrderedSet(TP!E)
+context Set(TP!E) def: includingAll(o : Collection(TP!E)) : Set(TP!E)
+context Bag(TP!E) def: includingAll(o : Collection(TP!E)) : Bag(TP!E)
+context Sequence(TP!E) def: excludingAll(o : Collection(TP!E)) : Sequence(TP!E)
+context OrderedSet(TP!E) def: excludingAll(o : Collection(TP!E)) : OrderedSet(TP!E)
+context Set(TP!E) def: excludingAll(o : Collection(TP!E)) : Set(TP!E)
+context Bag(TP!E) def: excludingAll(o : Collection(TP!E)) : Bag(TP!E)
+context OrderedSet(TP!E) def: subSequence(lower : Integer, upper : Integer) : OrderedSet(TP!E)
+context Sequence(TP!E) def: lastIndexOf(o : TP!E) : Integer
+context OrderedSet(TP!E) def: lastIndexOf(o : TP!E) : Integer
+context OrderedSet(TP!E) def: intersection(o : Collection(TP!E)) : OrderedSet(TP!E)
+context Bag(TP!E) def: intersection(o : Collection(TP!E)) : Bag(TP!E)
 `;

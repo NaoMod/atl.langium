@@ -19,7 +19,7 @@ import { isAnyMatchedRule, superRules, svgElements } from '../language/atl-scope
 import type { ClassOperation, Metamodel, Property as ClassProperty } from '../metamodel/model.js';
 import {
     ANY, BOOLEAN, collectionOf, type CollectionKind, type CollectionType, collectKind, commonSupertype, conformsTo, INTEGER, isUnknownOrVoid,
-    metaType, MODULE, partsOf, REAL, type RuleResultType, STRING, substitute, type Type, typeOfClassifier, typeOfElement, typeToString, unify,
+    mayConformTo, metaType, MODULE, partsOf, REAL, type RuleResultType, sameType, STRING, substitute, type Type, typeOfClassifier, typeOfElement, typeToString, unify,
     UNKNOWN, VOID, withoutVariables
 } from './types.js';
 
@@ -517,15 +517,32 @@ export class Typing {
             if (this.inferredType(call.source) !== UNKNOWN) {
                 const toString = (types: Type[]) => types.map(t => typeToString(withoutVariables(t))).join(', ');
                 const expected = new Set(matching.map(o => toString(this.signature(o))));
-                this.report('error', 'collection-kind', call,
+                const isPossible = matching.some(o => this.signature(o).every((type, i) => mayConformTo(actual[i], type)));
+                this.report(isPossible ? 'warning' : 'error', 'collection-kind', call,
                     `Operation '${operationName(call)}' is called with ${toString(actual)}, but expects ${[...expected].join(' or ')}.`);
             }
         }
-        if (matching.length > 1 && actual.some(isUnknownOrVoid)) {
+        const hasUnknownKind = source.kind === 'collection' && source.collection === '?';
+        if (hasUnknownKind && matching.some(o => this.contextSignature(o).kind === 'collection')) {
+            // but it is not one of those that any value has
+            matching = matching.filter(o => this.contextSignature(o).kind === 'collection');
+        }
+        if (!hasUnknownKind && !isUnknownOrVoid(source)) {
+            // only the type of the arguments can make the choice uncertain
+            const context = (o: ast.Operation) => withoutVariables(this.contextSignature(o));
+            const best = context(mostSpecific(matching, o => [context(o)])!);
+            matching = matching.filter(o => sameType(context(o), best));
+        }
+        if (matching.length > 1 && (hasUnknownKind || actual.some(isUnknownOrVoid))) {
             // which one is called is not known
             const results = matching.map(o => this.callResult(o, actual));
             const result = results.reduce(commonSupertype);
-            return result !== ANY || results.every(t => t === ANY) ? result : UNKNOWN;
+            if (hasUnknownKind && result.kind === 'collection' && results.some(r => r.kind === 'collection' && r.collection !== result.collection)) {
+                return collectionOf('?', result.element);
+            }
+            // an operation on an Integer and an unknown number does not always give a Real
+            const isUncertain = result === ANY || result === REAL;
+            return !isUncertain || results.every(t => t === result) ? result : UNKNOWN;
         }
         const operation = mostSpecific(matching, o => this.signature(o))!;
         this.callTargets.set(call, operation);
@@ -548,7 +565,7 @@ export class Typing {
         args.forEach((actual, i) => {
             if (!conformsTo(actual, expected[i], true)) {
                 const parameter = operation ? operation.parameters[i].varName : classOperations[0].parameters[i].name;
-                this.report('error', 'incompatible-types', call.arguments[i], `The argument '${parameter}' of '${operationName(call)}' is `
+                this.report(mayConformTo(actual, expected[i]) ? 'warning' : 'error', 'incompatible-types', call.arguments[i], `The argument '${parameter}' of '${operationName(call)}' is `
                     + `${withArticle(actual)}, but ${withArticle(withoutVariables(expected[i]))} is expected.`);
             }
         });
@@ -708,7 +725,7 @@ export function asCollection(type: Type): CollectionType {
     if (type.kind === 'collection') {
         return type;
     }
-    return isUnknownOrVoid(type) ? collectionOf('Collection', UNKNOWN) : collectionOf('OrderedSet', type);
+    return isUnknownOrVoid(type) ? collectionOf('?', UNKNOWN) : collectionOf('OrderedSet', type);
 }
 
 /** Whether a class can have members that are not known, because one of its super types is not found. */
