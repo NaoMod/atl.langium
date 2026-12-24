@@ -4,6 +4,8 @@
 !.vscode/tasks.json
 node_modules/
 out/
+langium/lib/
+*.tsbuildinfo
 src/language/generated/
 syntaxes/
 generated/
