@@ -21,7 +21,7 @@ describe('Models and metamodels', () => {
     test('unknown metamodel and model in a module', async () => {
         expect(await diagnose(`${HEADER}
             rule A { from a : MMC!C in IN3 to b : MMB!D }`)).toEqual([
-            "Could not resolve reference to OclModel named 'IN3'.",
+            "The module does not declare the model 'IN3'.",
             "The module does not declare the metamodel 'MMC'."
         ]);
     });

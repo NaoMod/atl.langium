@@ -60,11 +60,15 @@ const PROPERTIES: Record<string, string> = {
     'OclContextDefinition.type': 'context_',
     'LetExp.variableDeclaration': 'variable',
     'TupleExp.elements': 'tuplePart',
-    'OclModelElement.metamodel': 'model'
+    'OclModelElement.metamodel': 'model',
+    'LibraryRef.unit': 'name',
+    'NavigationOrAttributeCallExp.feature': 'name',
+    'OperationCallExp.operation': 'operationName',
+    'CollectionOperationCallExp.operation': 'operationName'
 };
 
-/** The names that are references in the ATL metamodel. */
-const REFERENCES = ['VariableExp.referredVariable', 'SimpleOutPatternElement.sourceElement', 'ForEachOutPatternElement.sourceElement'];
+/** Our references that are only names in the ATL metamodel. */
+const NAMES = ['LibraryRef.unit', 'NavigationOrAttributeCallExp.feature', 'OperationCallExp.operation', 'CollectionOperationCallExp.operation'];
 
 /** Gives our tree the shape of the ATL metamodel, where a property with its default value is absent. */
 function toReference(node: AstNode): unknown {
@@ -77,7 +81,7 @@ function toReference(node: AstNode): unknown {
             continue;
         }
         const key = `${node.$type}.${name}`;
-        result[PROPERTIES[key] ?? name] = REFERENCES.includes(key) ? { $ref: value }
+        result[PROPERTIES[key] ?? name] = NAMES.includes(key) && isReference(value) ? value.$refText
             : Array.isArray(value) ? value.map(toValue) : toValue(value);
     }
     return result;
