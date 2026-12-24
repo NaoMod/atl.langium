@@ -1,6 +1,9 @@
 import { type Module, inject } from 'langium';
 import { createDefaultModule, createDefaultSharedModule, type DefaultSharedModuleContext, type LangiumServices, type LangiumSharedServices, type PartialLangiumServices } from 'langium/lsp';
 import { AtlGeneratedModule, AtlGeneratedSharedModule } from './generated/module.js';
+import { AtlDocumentValidator } from './atl-document-validator.js';
+import { AtlScopeComputation } from './atl-scope-computation.js';
+import { AtlValueConverter } from './atl-value-converter.js';
 import { AtlValidator, registerValidationChecks } from './atl-validator.js';
 
 /**
@@ -24,7 +27,14 @@ export type AtlServices = LangiumServices & AtlAddedServices
  * selected services, while the custom services must be fully specified.
  */
 export const AtlModule: Module<AtlServices, PartialLangiumServices & AtlAddedServices> = {
+    parser: {
+        ValueConverter: () => new AtlValueConverter()
+    },
+    references: {
+        ScopeComputation: services => new AtlScopeComputation(services)
+    },
     validation: {
+        DocumentValidator: services => new AtlDocumentValidator(services),
         AtlValidator: () => new AtlValidator()
     }
 };

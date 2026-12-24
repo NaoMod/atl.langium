@@ -67,6 +67,7 @@
         "compile:tsc": "tsc -b tsconfig.json",
         "langium:generate": "langium generate",
         "compile": " npm run langium:generate && npm run compile:tsc",
+        "test": "vitest run",
         "watch:tsc": "tsc -b tsconfig.json --watch",
         "watch:langium": "langium generate --watch",
         "watch": "concurrently -n tsc,vscode -c orange,purple \"npm run watch:tsc\" \"npm run watch:langium\"",

@@ -1,0 +1,432 @@
+=== comment
+module M; create OUT : A from IN : B; helper def : a : Integer = a -- c;
+
+=== enum-literal-1
+module M; create OUT : A from IN : B; helper def : a : Integer = #"from";
+
+=== enum-literal-2
+module M; create OUT : A from IN : B; helper def : a : Integer = #from;
+
+=== enum-literal-3
+module M; create OUT : A from IN : B; helper def : a : Integer = #a;
+
+=== helper-1
+module M; create OUT : A from IN : B; helper context A!B def : x() : Integer = 1; uses L;
+
+=== helper-2
+module M; create OUT : A from IN : B; uses L; uses K; helper context OclAny def : x(a : Integer) : Sequence(Map(Integer, TupleType(a : Integer, from : String))) = 1;
+
+=== helper-3
+module M; create OUT : A from IN : B; helper def: x : Integer = 1
+
+=== helper-4
+module M; create OUT : A from IN : B; helper def : Set : Integer = 1;
+
+=== helper-5
+module M; create OUT : A from IN : B; helper context Collection(OclAny) def : x : OclType = 1;
+
+=== if-1
+module M; create OUT : A from IN : B; helper def : a : Integer = if a then b else c endif.d;
+
+=== if-2
+module M; create OUT : A from IN : B; helper def : a : Integer = if a then b endif;
+
+=== iterator-1
+module M; create OUT : A from IN : B; helper def : a : Integer = a->select(self | self);
+
+=== iterator-2
+module M; create OUT : A from IN : B; helper def : a : Integer = a->select(e : Integer | e);
+
+=== iterator-3
+module M; create OUT : A from IN : B; helper def : a : Integer = a->select(b);
+
+=== reserved-word-1
+module M; create OUT : A from IN : B; helper def : a : Integer = a.from.to.rule.name.type.module;
+
+=== reserved-word-2
+module M; create OUT : A from IN : B; helper def : a : Integer = a.iterate(1);
+
+=== reserved-word-3
+module M; create OUT : A from IN : B; helper def : a : Integer = a->iterate(x; r : Integer = 0 | r);
+
+=== reserved-word-4
+module M; create OUT : A from IN : B; helper def : a : Integer = a.not;
+
+=== reserved-word-5
+module M; create OUT : A from IN : B; helper def : a : Integer = a.and.Sequence.Map.OclAny.true.if.def;
+
+=== reserved-word-6
+module M; create OUT : A from IN : B; helper def : a : Integer = a.def();
+
+=== reserved-word-7
+module M; create OUT : A from IN : B; helper def : a : Integer = a->union(b)->size();
+
+=== reserved-word-8
+module M; create OUT : A from IN : B; helper def : a : Integer = a->collect(x|x);
+
+=== reserved-word-9
+module M; create OUT : A from IN : B; helper def : a : Integer = a->forAll(x, y | x = y);
+
+=== reserved-word-10
+module M; create OUT : A from IN : B; helper def : a : Integer = Tuple{from = 1, to : Integer = 2};
+
+=== reserved-word-11
+module M; create OUT : A from IN : B; helper def : a : Integer = iterate;
+
+=== reserved-word-12
+module M; create OUT : A from IN : B; helper def : a : Integer = a->sum;
+
+=== reserved-word-13
+module M; create OUT : A from IN : B; helper def : a : Integer = a.mapsTo.drop.distinct.foreach;
+
+=== reserved-word-14
+module M; create OUT : A from IN : B; helper def : a : Integer = mapsTo;
+
+=== reserved-word-15
+module M; create OUT : A from IN : B; helper def : a : Integer = drop;
+
+=== reserved-word-16
+module M; create OUT : A from IN : B; helper def : a : Integer = A!from;
+
+=== reserved-word-17
+module M; create OUT : A from IN : B; helper def : a : Integer = a.iterate;
+
+=== reserved-word-18
+module M; create OUT : A from IN : B; helper def : a : Integer = a->Set();
+
+=== reserved-word-19
+module M; create OUT : A from IN : B; helper def : a : Integer = self.oclIsKindOf(A!"to");
+
+=== let-1
+module M; create OUT : A from IN : B; helper def : a : Integer = a + let x : Integer = 1 in x + 1;
+
+=== let-2
+module M; create OUT : A from IN : B; helper def : a : Integer = (let x : Integer = 1 in x) + 1;
+
+=== let-3
+module M; create OUT : A from IN : B; helper def : a : Integer = not let x : Integer = 1 in x;
+
+=== unary-1
+module M; create OUT : A from IN : B; helper def : a : Integer = not a.b;
+
+=== unary-2
+module M; create OUT : A from IN : B; helper def : a : Integer = - 1 + 2;
+
+=== unary-3
+module M; create OUT : A from IN : B; helper def : a : Integer = not not a;
+
+=== unary-4
+module M; create OUT : A from IN : B; helper def : a : Integer = - - 1;
+
+=== unary-5
+module M; create OUT : A from IN : B; helper def : a : Integer = a = - 1;
+
+=== unary-6
+module M; create OUT : A from IN : B; helper def : a : Integer = a and not b = c;
+
+=== unary-7
+module M; create OUT : A from IN : B; helper def : a : Integer = not a = b;
+
+=== parentheses
+module M; create OUT : A from IN : B; helper def : a : Integer = (a);
+
+=== operator-priority-1
+module M; create OUT : A from IN : B; helper def : a : Integer = a or b and c = d + e * f;
+
+=== rule-1
+module M; create OUT : A from IN : B; rule A { from a : B!C to b : A!D }
+
+=== rule-2
+module M; create OUT : A from IN : B; rule A { from a : B!C do { } }
+
+=== rule-3
+module M; create OUT : A from IN : B; rule A { from a : B!C }
+
+=== rule-4
+module M; create OUT : A from IN : B; rule A { to b : A!D }
+
+=== rule-5
+module M; create OUT : A from IN : B; nodefault abstract refining rule A extends B { from a : B!C, b : B!C in IN, IN2 (true) using { x : Integer = 1; } to b : A!D in OUT mapsTo a (x <- 1, from <- 2), c : distinct A!D foreach (e in a.b) mapsTo a (y <- e) do { a.x <- 1; a.y <:= 2; if (true) a; if (a) { b; } else { c; } if (a) b; else c; for (e in x) { e.debug(); } } }
+
+=== rule-6
+module M; create OUT : A from IN : B; unique lazy abstract refining rule A { from a : B!C to b : A!D () }
+
+=== rule-7
+module M; create OUT : A from IN : B; entrypoint rule A() { using {} do { } }
+
+=== rule-8
+module M; create OUT : A from IN : B; endpoint rule A(a : Integer, b : String) { }
+
+=== rule-9
+module M; create OUT : A from IN : B; entrypoint endpoint rule A() { to b : A!D do { b; } }
+
+=== rule-10
+module M; create OUT : A from IN : B; endpoint entrypoint rule A() { }
+
+=== rule-11
+module M; create OUT : A from IN : B; rule A extends B, C { from a : B!C to b : A!D }
+
+=== rule-12
+module M; create OUT : A from IN : B; rule A { from a : B!C to drop }
+
+=== rule-13
+module M; create OUT : A from IN : B; rule A { from a : B!C to drop b : A!D }
+
+=== rule-14
+module M; create OUT : A from IN : B; rule A { from a : B!C to }
+
+=== rule-15
+module M; create OUT : A from IN : B; rule A { from a : B!C to b : A!D (x <:= 1) }
+
+=== rule-16
+module M; create OUT : A from IN : B; rule A { from a : B!C to b : A!D -> (x <- 1) }
+
+=== rule-17
+module M; create OUT : A from IN : B; rule A { from a : B!C to b : A!D (x <- 1) -> (x <- 1) }
+
+=== rule-18
+module M; create OUT : A from IN : B; lazy unique rule A { from a : B!C to b : A!D }
+
+=== rule-19
+module M; create OUT : A from IN : B; lazy rule A { from a : B!C to b : A!D }
+
+=== rule-20
+module M; create OUT : A from IN : B; nodefault lazy rule A { from a : B!C to b : A!D }
+
+=== rule-21
+module M; create OUT : A from IN : B; rule A(a : B!C) { to b : A!D }
+
+=== rule-22
+module M; create OUT : A from IN : B; refining abstract rule A { from a : B!C to b : A!D }
+
+=== rule-23
+module M; create OUT : A from IN : B; rule A { from a : B!C () to b : A!D }
+
+=== rule-24
+module M; create OUT : A from IN : B; rule A { from a : B!C to b : A!D (x <- 1,) }
+
+=== rule-25
+module M; create OUT : A from IN : B; rule A { from a : B!C to b : A!D do { if (a) if (b) c; else d; for (x in y) x; } }
+
+=== rule-26
+module M; create OUT : A from IN : B; rule A { from a : B!C to b : A!D do { if (a) {} else if (b) {} (a); } }
+
+=== rule-27
+module M; create OUT : A from IN : B; rule A { from a : B!C to b : A!D do { if a then b else c endif; -1; let x : Integer = 1 in x; } }
+
+=== rule-28
+module M; create OUT : A from IN : B; rule A { from a : B!C to b : A!D mapsTo a in OUT }
+
+=== rule-29
+module M; create OUT : A from IN : B; rule A { from a : Integer to b : A!D }
+
+=== rule-30
+module M; create OUT : A from IN : B; rule A { from a : B!C to b : A!D do { a <- 1; if (a) b <- 1; } }
+
+=== rule-31
+module M; create OUT : A from IN : B; rule A { from to : B!C to b : A!D }
+
+=== number-1
+module M; create OUT : A from IN : B; helper def : a : Integer = 1.5;
+
+=== number-2
+module M; create OUT : A from IN : B; helper def : a : Integer = 1.toString();
+
+=== number-3
+module M; create OUT : A from IN : B; helper def : a : Integer = .5;
+
+=== number-4
+module M; create OUT : A from IN : B; helper def : a : Integer = 1.max(2.5);
+
+=== number-5
+module M; create OUT : A from IN : B; helper def : a : Integer = 1..2;
+
+=== reverse-binding-1
+module M; create OUT : A from IN : B; rule R { from a : B!C to b : A!D -> (x) }
+
+=== reverse-binding-2
+module M; create OUT : A from IN : B; rule R { from a : B!C to b : A!D -> (x, y) }
+
+=== reverse-binding-3
+module M; create OUT : A from IN : B; rule R { from a : B!C to b : A!D -> (x) (y <- 1) }
+
+=== reverse-binding-4
+module M; create OUT : A from IN : B; rule R { from a : B!C to b : A!D (y <- 1) -> (x) }
+
+=== reverse-binding-5
+module M; create OUT : A from IN : B; rule R { from a : B!C to b : A!D -> (a.x) }
+
+=== reverse-binding-6
+module M; create OUT : A from IN : B; rule R { from a : B!C to b : A!D in OUT mapsTo a -> (a.x <- 1) }
+
+=== reverse-binding-7
+module M; create OUT : A from IN : B; rule R { from a : B!C to b : A!D mapsTo a -> (x) }
+
+=== reverse-binding-8
+module M; create OUT : A from IN : B; rule R { from a : B!C to b : A!D -> () }
+
+=== reverse-binding-9
+module M; create OUT : A from IN : B; rule R { from a : B!C to b : A!D -> (a.x + 1, 2) }
+
+=== reverse-binding-10
+module M; create OUT : A from IN : B; rule R { from a : B!C to b : A!D -> (from) }
+
+=== reverse-binding-11
+module M; create OUT : A from IN : B; rule R { from a : B!C to b : A!D in OUT -> (x) mapsTo a (y <- 1) }
+
+=== string-1
+module M; create OUT : A from IN : B; helper def : a : Integer = 'a\'b\n\\';
+
+=== string-2
+module M; create OUT : A from IN : B; helper def : a : Integer = 'a
+b';
+
+=== string-3
+module M; create OUT : A from IN : B; helper def : a : Integer = "a b".c;
+
+=== string-4
+module M; create OUT : A from IN : B; helper def : a : Integer = é.à;
+
+=== super-1
+module M; create OUT : A from IN : B; helper def : a : Integer = super.x();
+
+=== type-or-collection-1
+module M; create OUT : A from IN : B; helper def : a : Integer = Sequence(Integer);
+
+=== type-or-collection-2
+module M; create OUT : A from IN : B; helper def : a : Integer = OclType;
+
+=== type-or-collection-3
+module M; create OUT : A from IN : B; helper def : a : Integer = Sequence{};
+
+=== type-or-collection-4
+module M; create OUT : A from IN : B; helper def : a : Integer = Set{1,2,};
+
+=== type-or-collection-5
+module M; create OUT : A from IN : B; helper def : a : Integer = OclAny;
+
+=== type-or-collection-6
+module M; create OUT : A from IN : B; helper def : a : Integer = Map{(1,2),(3,4)};
+
+=== type-or-collection-7
+module M; create OUT : A from IN : B; helper def : a : Integer = A!B.allInstances();
+
+=== type-or-collection-8
+module M; create OUT : A from IN : B; helper def : a : Integer = A!B::C;
+
+=== type-or-collection-9
+module M; create OUT : A from IN : B; helper def : a : Integer = A!"B::C".allInstancesFrom(1);
+
+=== type-or-collection-10
+module M; create OUT : A from IN : B; helper def : a : Integer = Tuple{};
+
+=== type-or-collection-11
+module M; create OUT : A from IN : B; helper def : a : Integer = TupleType();
+
+=== type-or-collection-12
+module M; create OUT : A from IN : B; helper def : a : Integer = Collection(Integer);
+
+=== type-or-collection-13
+module M; create OUT : A from IN : B; helper def : a : Integer = Integer;
+
+=== type-or-collection-14
+module M; create OUT : A from IN : B; helper def : a : Integer = OclUndefined.oclIsUndefined();
+
+=== unit-1
+module M; create OUT : A, O2 : A refining IN : B, I2 : B;
+
+=== unit-2
+module M; create OUT : A from ;
+
+=== unit-3
+query Q = 1;
+
+=== unit-4
+query Q = 1; uses L; helper def : a : Integer = 1;
+
+=== unit-5
+library L; uses K; helper def : a : Integer = 1;
+
+=== unit-6
+library L; rule A() {}
+
+=== unit-7
+query Q = let x : Integer = 1 in x;
+
+=== unit-8
+module "M-x"; create OUT : "A-b" from IN : B;
+
+=== unit-9
+
+
+=== unit-10
+-- @path A=/x
+module M; create OUT : A from IN : B;
+
+=== unit-11
+module M; from IN : B;
+
+=== unit-12
+query Q = 1; rule A() {}
+
+=== string-5
+module M; create OUT : A from IN : B; helper def : a : Integer = '\t\n\"\\';
+
+=== string-6
+module M; create OUT : A from IN : B; helper def : a : Integer = '';
+
+=== string-7
+module M; create OUT : A from IN : B; helper def : a : Integer = "a\"b".c;
+
+=== number-6
+module M; create OUT : A from IN : B; helper def : a : Integer = a - 1;
+
+=== number-7
+module M; create OUT : A from IN : B; helper def : a : Integer = a-1;
+
+=== reserved-word-20
+module M; create OUT : A from IN : B; helper def : a : Integer = a."from b".c;
+
+=== if-3
+module M; create OUT : A from IN : B; helper def : a : Integer = if a then b else c endif + 1;
+
+=== rule-32
+module M; create OUT : A from IN : B; rule A { from a : B!C to b : A!D do { if (a) then b else c endif; } }
+
+=== rule-33
+module M; create OUT : A from IN : B; rule A { from a : B!C to b : A!D do { if (a) (b).c; if (a).b then c else d endif; if (a) -1; } }
+
+=== rule-34
+module M; create OUT : A from IN : B; rule A { from a : B!C to b : A!D do { thisModule.B(a); for (e in a->select(x | x)) { b.c <- e; } } }
+
+=== rule-35
+module M; create OUT : A from IN : B; rule A { from a : B!C (a.b) using { x : Integer = 1; y : Real = 2.0; } to b : A!D (and <- a, "or" <:= x), c : A!D }
+
+=== rule-36
+module M; create OUT : A from IN : B; rule A { from a : B!C in IN using { } to b : A!D in OUT }
+
+=== operator-priority-2
+module M; create OUT : A from IN : B; helper def : a : Integer = a implies b xor c or d;
+
+=== operator-priority-3
+module M; create OUT : A from IN : B; helper def : a : Integer = a - b - c;
+
+=== operator-priority-4
+module M; create OUT : A from IN : B; helper def : a : Integer = a div b mod c / d * e;
+
+=== operator-priority-5
+module M; create OUT : A from IN : B; helper def : a : Integer = a <> b <= c >= d < e > f;
+
+=== operator-priority-6
+module M; create OUT : A from IN : B; helper def : a : Integer = a + b->size() * -c.d;
+
+=== comment-2
+-- @nsURI A=http://a
+module M; create OUT : A from IN : B; helper def : a : Integer = 1 -- one
+ + 2; --end
+
+=== unit-13
+module M; create OUT : A from IN : B; -- nothing else
+
+=== helper-6
+module M; create OUT : A from IN : B; helper context A!"B::C" def : f(a : OclAny, b : OclType) : Map(String, Set(OrderedSet(Bag(Real)))) = Map{}; helper context Tuple def : g : Integer = 1;
