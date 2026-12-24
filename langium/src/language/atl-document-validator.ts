@@ -17,6 +17,9 @@ export class AtlDocumentValidator extends DefaultDocumentValidator {
 
     protected override processLinkingErrors(document: LangiumDocument, diagnostics: Diagnostic[], _options: ValidationOptions): void {
         for (const { error } of document.references) {
+            if (error?.property === 'metamodel' && this.metamodels.isPredefined(error.container, error.reference.$refText)) {
+                continue;
+            }
             const problem = error && describe(error, document.parseResult.value);
             if (problem) {
                 const info: DiagnosticInfo<AstNode, string> = { node: error.container, property: error.property, index: error.index };

@@ -2,6 +2,9 @@ import { AstUtils, type AstNode, type FileSystemNode, type LangiumDocument, URI,
 import type { LangiumSharedServices } from 'langium/lsp';
 import type { TextDocument } from 'vscode-languageserver-textdocument';
 import type { Range, WorkspaceFolder } from 'vscode-languageserver-types';
+import { compilerOf } from '../language/atl-scope-provider.js';
+import * as ast from '../language/generated/ast.js';
+import { CONSTRAINTS, SVG } from './atlc-metamodels.js';
 import { ECORE, ECORE_URI } from './ecore-metamodel.js';
 import { parseEcore } from './ecore.js';
 import { Classifier, findByFragment, Metamodel, type MetamodelFile } from './model.js';
@@ -47,6 +50,8 @@ export function metamodelDeclarations(document: TextDocument): Declaration[] {
 export class Metamodels {
 
     readonly ecore: Metamodel;
+    /** Those of ATLc, for the files that use them without declaring them. */
+    private readonly predefined: ReadonlyMap<string, Metamodel>;
     private readonly files = new Map<string, MetamodelFile | Error>();
     private readonly resolutions = new WeakMap<LangiumDocument, Resolution>();
     private workspaceFiles: URI[] = [];
@@ -55,18 +60,24 @@ export class Metamodels {
     private byNsURI?: Promise<Map<string, URI>>;
 
     constructor(private readonly services: LangiumSharedServices) {
-        const ecore = parseEcore(URI.parse(ECORE_URI), ECORE, () => undefined);
-        // These positions are not those of a file that can be opened
-        for (const c of ecore.packages[0].classifiers) {
-            [c, ...c.properties, ...c.operations].forEach(e => delete e.location);
-        }
+        const ecore = withoutLocations(parseEcore(URI.parse(ECORE_URI), ECORE, () => undefined));
         this.files.set(ECORE_URI, ecore);
         this.ecore = new Metamodel(ecore.packages);
+        const resolve = (_: string, fragment: string) => findByFragment(ecore.packages, fragment);
+        this.predefined = new Map([
+            ['Constraints', new Metamodel(withoutLocations(parseXcore(URI.parse('atlc:/constraints.xcore'), CONSTRAINTS, resolve)).packages)],
+            ['SVG', new Metamodel(withoutLocations(parseEcore(URI.parse('atlc:/SVG.ecore'), SVG, resolve)).packages)]
+        ]);
     }
 
     /** The metamodel that a unit calls by this name, if it is known. */
     get(node: AstNode, name: string): Metamodel | undefined {
         return this.resolutions.get(AstUtils.getDocument(node))?.metamodels.get(name);
+    }
+
+    /** Whether a unit can use this name without declaring it, because ATLc provides the metamodel. */
+    isPredefined(node: AstNode, name: string): boolean {
+        return this.predefined.has(name) && this.get(node, name) === this.predefined.get(name);
     }
 
     getProblems(document: LangiumDocument): readonly MetamodelProblem[] {
@@ -117,6 +128,17 @@ export class Metamodels {
     /** Reads the metamodels of a document, before its references are resolved. */
     async prepare(document: LangiumDocument): Promise<void> {
         const resolution: Resolution = { metamodels: new Map(), problems: [], files: new Set() };
+        const unit = document.parseResult.value;
+        // The compilers of ATL do not have those of ATLc
+        if (ast.isModule(unit) && !compilerOf(unit)) {
+            // but a transformation can have its own metamodel of SVG
+            const declared = [...unit.outModels, ...unit.inModels].map(m => m.metamodel?.name);
+            for (const [name, metamodel] of this.predefined) {
+                if (name === 'Constraints' || !declared.includes(name)) {
+                    resolution.metamodels.set(name, metamodel);
+                }
+            }
+        }
         const settings: unknown = await this.services.workspace.ConfigurationProvider.getConfiguration('atl', 'metamodels');
         for (const [name, value] of Object.entries(settings ?? {})) {
             const uri = await this.findSetting(String(value));
@@ -261,6 +283,14 @@ export class Metamodels {
             ? new Classifier('datatype', fragment.split('/').pop()!, { name: 'types', classifiers: [], subpackages: [] })
             : undefined;
     }
+}
+
+/** The positions in a metamodel of the server are not those of a file that can be opened. */
+function withoutLocations(file: MetamodelFile): MetamodelFile {
+    for (const c of file.packages.flatMap(p => p.classifiers)) {
+        [c, ...c.properties, ...c.operations].forEach(e => delete e.location);
+    }
+    return file;
 }
 
 export function isMetamodelFile(uri: URI): boolean {

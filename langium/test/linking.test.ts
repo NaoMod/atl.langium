@@ -135,7 +135,10 @@ rule T {
         "1 There is no matched or lazy rule 'S' in this module.",
         "1 Variable 'c3' is not defined.",
         "1 Variable 'x' is not defined.",
-        "2 The module does not declare the metamodel 'SVG'."
+        // ATLc provides this metamodel
+        "2 There is no property 'a' on SVG!Group.",
+        "2 There is no property 'b' on SVG!Group.",
+        "2 There is no property 'd' on SVG!Group."
     ]);
 });
 

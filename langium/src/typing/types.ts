@@ -16,7 +16,8 @@
 import { ECORE_URI } from '../metamodel/ecore-metamodel.js';
 import type { Classifier, TypedElement } from '../metamodel/model.js';
 
-export type CollectionKind = 'Sequence' | 'OrderedSet' | 'Set' | 'Bag' | 'Collection';
+/** `Collection` can be any of the others. `?` could not be determined: it is compatible with every other one. */
+export type CollectionKind = 'Sequence' | 'OrderedSet' | 'Set' | 'Bag' | 'Collection' | '?';
 
 /** The names of the predefined types. `?` is a type that could not be determined, compatible with every other one. */
 type SimpleName = '?' | 'OclAny' | 'OclVoid' | 'thisModule' | 'Boolean' | 'Integer' | 'Real' | 'String';
@@ -85,7 +86,7 @@ export function typeToString(type: Type): string {
     switch (type.kind) {
         case 'simple':
         case 'variable': return type.name;
-        case 'collection': return `${type.collection}(${typeToString(type.element)})`;
+        case 'collection': return `${type.collection === '?' ? 'Collection' : type.collection}(${typeToString(type.element)})`;
         case 'map': return `Map(${typeToString(type.key)}, ${typeToString(type.value)})`;
         case 'tuple': return 'TupleType' + partsToString(type.parts);
         case 'rule': return type.rule + partsToString(type.parts);
@@ -191,7 +192,7 @@ export function conformsTo(sub: Type, sup: Type, lenient = false): boolean {
     switch (sub.kind) {
         case 'rule': return sup.kind === 'tuple' ? partsConform(sub.parts, sup.parts, lenient) : conformsTo(sub.defaultType, sup, lenient);
         case 'collection': return sup.kind === 'collection'
-            && (sup.collection === 'Collection' || sup.collection === sub.collection || lenient)
+            && (sup.collection === 'Collection' || sup.collection === sub.collection || sub.collection === '?' || sup.collection === '?' || lenient)
             && conformsTo(sub.element, sup.element, lenient);
         case 'map': return sup.kind === 'map' && conformsTo(sub.key, sup.key, lenient) && conformsTo(sub.value, sup.value, lenient);
         case 'tuple': return sup.kind === 'tuple' && partsConform(sub.parts, sup.parts, lenient);
@@ -205,6 +206,11 @@ export function conformsTo(sub: Type, sup: Type, lenient = false): boolean {
         // OCL 2.3.1, 8.2.3: Integer conforms to Real
         default: return sub === INTEGER && sup === REAL || isConverted(sub, sup);
     }
+}
+
+/** Whether some values of a type can be values of another one: only running the transformation tells which ones. */
+export function mayConformTo(sub: Type, sup: Type): boolean {
+    return conformsTo(sub, sup) || conformsTo(sup, sub);
 }
 
 function partsConform(sub: ReadonlyMap<string, Type>, sup: ReadonlyMap<string, Type>, lenient: boolean): boolean {
@@ -223,7 +229,8 @@ export function commonSupertype(a: Type, b: Type): Type {
         return b;
     }
     if (a.kind === 'collection' && b.kind === 'collection') {
-        return collectionOf(a.collection === b.collection ? a.collection : 'Collection', commonSupertype(a.element, b.element));
+        const kind = a.collection === b.collection || b.collection === '?' ? a.collection : a.collection === '?' ? b.collection : 'Collection';
+        return collectionOf(kind, commonSupertype(a.element, b.element));
     }
     if (a.kind === 'map' && b.kind === 'map') {
         return { kind: 'map', key: commonSupertype(a.key, b.key), value: commonSupertype(a.value, b.value) };

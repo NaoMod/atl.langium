@@ -19,7 +19,7 @@ import { isAnyMatchedRule, superRules, svgElements } from '../language/atl-scope
 import type { ClassOperation, Metamodel, Property as ClassProperty } from '../metamodel/model.js';
 import {
     ANY, BOOLEAN, collectionOf, type CollectionKind, type CollectionType, collectKind, commonSupertype, conformsTo, INTEGER, isUnknownOrVoid,
-    metaType, MODULE, partsOf, REAL, type RuleResultType, STRING, substitute, type Type, typeOfClassifier, typeOfElement, typeToString, unify,
+    mayConformTo, metaType, MODULE, partsOf, REAL, type RuleResultType, sameType, STRING, substitute, type Type, typeOfClassifier, typeOfElement, typeToString, unify,
     UNKNOWN, VOID, withoutVariables
 } from './types.js';
 
@@ -60,6 +60,8 @@ export interface TypingContext {
     units: readonly ast.Unit[]
     /** The libraries that only declare signatures: their contents are not typed. */
     signatures: readonly ast.Unit[]
+    /** Which of them is only used when no other operation matches. Its operations can be variadic. */
+    fallback?: ast.Unit
     metamodel(node: AstNode, name: string): Metamodel | undefined
 }
 
@@ -200,7 +202,7 @@ export class Typing {
     helperToString(feature: ast.OclFeature): string {
         const context = this.contextSignature(feature);
         const parameters = ast.isOperation(feature)
-            ? `(${feature.parameters.map(p => `${p.varName} : ${typeToString(this.signatureType(p.type))}`).join(', ')})`
+            ? `(${feature.parameters.map(p => `${p.varName} : ${typeToString(this.signatureType(p.type))}${this.isVariadic(feature) ? '…' : ''}`).join(', ')})`
             : '';
         return `helper ${context === MODULE ? '' : `context ${typeToString(context)} `}def: ${feature.name}${parameters} : ${typeToString(this.resultSignature(feature))}`;
     }
@@ -240,17 +242,17 @@ export class Typing {
         // the source is a collection of pairs, or a pair of collections
         const part = loop.iterators.indexOf(iterator) === 0 ? 'left' : 'right';
         const zipped = this.zippedCollections(loop);
-        const type = zipped ? zipped[part].element : partsOf(element).get(part);
+        const type = zipped ? elementOf(zipped[part]) : partsOf(element).get(part);
         return type ?? (element === UNKNOWN ? element : this.unknown('unknown-property', loop,
             `zipWith expects tuples with parts left and right, not ${typeToString(element)}.`));
     }
 
-    /** The collections that zipWith gets as Tuple {left = …, right = …}. */
-    private zippedCollections(loop: ast.IteratorExp): Record<'left' | 'right', CollectionType> | undefined {
+    /** What zipWith gets as Tuple {left = …, right = …}: collections, or single values, which are boxes in ATOL. */
+    private zippedCollections(loop: ast.IteratorExp): Record<'left' | 'right', Type> | undefined {
         const parts = partsOf(this.inferredType(loop.source));
         const left = parts.get('left');
         const right = parts.get('right');
-        return left?.kind === 'collection' && right?.kind === 'collection' ? { left, right } : undefined;
+        return left && right && { left, right };
     }
 
     // ---- expressions
@@ -367,8 +369,16 @@ export class Typing {
             case 'collect': return collectionOf(collectKind(source.collection), this.inferredType(iterator.body));
             case 'zipWith': {
                 const zipped = this.zippedCollections(iterator);
-                const kinds = (zipped ? [zipped.left, zipped.right] : [source]).map(c => collectKind(c.collection));
-                return collectionOf(kinds.every(k => k === kinds[0]) ? kinds[0] : 'Collection', this.inferredType(iterator.body));
+                const body = this.inferredType(iterator.body);
+                const zippedTypes: Type[] = zipped ? [zipped.left, zipped.right] : [source];
+                if (zippedTypes.includes(UNKNOWN)) {
+                    return UNKNOWN;
+                }
+                const kinds = zippedTypes.flatMap(t => t.kind === 'collection' ? [collectKind(t.collection)] : []);
+                if (kinds.length === 0) {
+                    return body;
+                }
+                return collectionOf(kinds.every(k => k === kinds[0]) ? kinds[0] : 'Collection', body);
             }
             case 'any': return source.element;
             case 'forAll':
@@ -501,33 +511,63 @@ export class Typing {
 
     /** The helpers with the name and the number of arguments of a call. */
     private candidates(call: Call): ast.Operation[] {
-        return (this.operations.get(operationName(call)!) ?? []).filter(o => o.parameters.length === call.arguments.length);
+        return (this.operations.get(operationName(call)!) ?? []).filter(o => o.parameters.length === call.arguments.length || this.isVariadic(o));
+    }
+
+    private isFallback(operation: ast.Operation): boolean {
+        return this.context.fallback !== undefined && AstUtils.findRootNode(operation) === this.context.fallback;
+    }
+
+    /** Whether the only parameter of an operation of ATLc stands for any number of arguments. */
+    private isVariadic(operation: ast.Operation): boolean {
+        return operation.parameters[0]?.varName === 'others' && this.isFallback(operation);
     }
 
     private callHelper(call: Call, source: Type, args: Type[]): Type | undefined {
         const candidates = this.candidates(call);
+        const count = args.length;
         const actual = [source, ...args];
-        let matching = candidates.filter(o => this.accepts(source, this.contextSignature(o)) && allConformTo(args, this.parameterSignatures(o)));
+        let matching = candidates.filter(o => this.accepts(source, this.contextSignature(o)) && allConformTo(args, this.parameterSignatures(o, count)));
+        if (matching.some(o => !this.isFallback(o))) {
+            matching = matching.filter(o => !this.isFallback(o));
+        }
         if (matching.length === 0) {
-            matching = candidates.filter(o => (this.contextSignature(o) !== MODULE || source === MODULE) && allConformTo(actual, this.signature(o), true));
+            matching = candidates.filter(o => (this.contextSignature(o) !== MODULE || source === MODULE) && allConformTo(actual, this.signature(o, count), true));
             if (matching.length === 0) {
                 return undefined;
             }
             // the kind of an unknown source is not known either
             if (this.inferredType(call.source) !== UNKNOWN) {
                 const toString = (types: Type[]) => types.map(t => typeToString(withoutVariables(t))).join(', ');
-                const expected = new Set(matching.map(o => toString(this.signature(o))));
-                this.report('error', 'collection-kind', call,
+                const expected = new Set(matching.map(o => toString(this.signature(o, count))));
+                const isPossible = matching.some(o => this.signature(o, count).every((type, i) => mayConformTo(actual[i], type)));
+                this.report(isPossible ? 'warning' : 'error', 'collection-kind', call,
                     `Operation '${operationName(call)}' is called with ${toString(actual)}, but expects ${[...expected].join(' or ')}.`);
             }
         }
-        if (matching.length > 1 && actual.some(isUnknownOrVoid)) {
+        const hasUnknownKind = source.kind === 'collection' && source.collection === '?';
+        if (hasUnknownKind && matching.some(o => this.contextSignature(o).kind === 'collection')) {
+            // but it is not one of those that any value has
+            matching = matching.filter(o => this.contextSignature(o).kind === 'collection');
+        }
+        if (!hasUnknownKind && !isUnknownOrVoid(source)) {
+            // only the type of the arguments can make the choice uncertain
+            const context = (o: ast.Operation) => withoutVariables(this.contextSignature(o));
+            const best = context(mostSpecific(matching, o => [context(o)])!);
+            matching = matching.filter(o => sameType(context(o), best));
+        }
+        if (matching.length > 1 && (hasUnknownKind || actual.some(isUnknownOrVoid))) {
             // which one is called is not known
             const results = matching.map(o => this.callResult(o, actual));
             const result = results.reduce(commonSupertype);
-            return result !== ANY || results.every(t => t === ANY) ? result : UNKNOWN;
+            if (hasUnknownKind && result.kind === 'collection' && results.some(r => r.kind === 'collection' && r.collection !== result.collection)) {
+                return collectionOf('?', result.element);
+            }
+            // an operation on an Integer and an unknown number does not always give a Real
+            const isUncertain = result === ANY || result === REAL;
+            return !isUncertain || results.every(t => t === result) ? result : UNKNOWN;
         }
-        const operation = mostSpecific(matching, o => this.signature(o))!;
+        const operation = mostSpecific(matching, o => this.signature(o, count))!;
         this.callTargets.set(call, operation);
         return this.callResult(operation, actual);
     }
@@ -544,11 +584,11 @@ export class Typing {
         }
         const [operation] = candidates;
         const target = operation ?? classOperations[0];
-        const expected = operation ? this.parameterSignatures(operation) : classOperations[0].parameters.map(typeOfElement);
+        const expected = operation ? this.parameterSignatures(operation, args.length) : classOperations[0].parameters.map(typeOfElement);
         args.forEach((actual, i) => {
             if (!conformsTo(actual, expected[i], true)) {
-                const parameter = operation ? operation.parameters[i].varName : classOperations[0].parameters[i].name;
-                this.report('error', 'incompatible-types', call.arguments[i], `The argument '${parameter}' of '${operationName(call)}' is `
+                const parameter = operation ? (operation.parameters[i] ?? operation.parameters[0]).varName : classOperations[0].parameters[i].name;
+                this.report(mayConformTo(actual, expected[i]) ? 'warning' : 'error', 'incompatible-types', call.arguments[i], `The argument '${parameter}' of '${operationName(call)}' is `
                     + `${withArticle(actual)}, but ${withArticle(withoutVariables(expected[i]))} is expected.`);
             }
         });
@@ -556,18 +596,20 @@ export class Typing {
         return operation ? this.callResult(operation, [source, ...args]) : typeOfElement(classOperations[0]);
     }
 
-    private parameterSignatures(operation: ast.Operation): Type[] {
-        return operation.parameters.map(p => this.signatureType(p.type));
+    /** The types of the parameters for a number of arguments. */
+    private parameterSignatures(operation: ast.Operation, count: number): Type[] {
+        const types = operation.parameters.map(p => this.signatureType(p.type));
+        return this.isVariadic(operation) ? Array.from({ length: count }, () => types[0]) : types;
     }
 
     /** The types of the source and of the arguments. */
-    private signature(operation: ast.Operation): Type[] {
-        return [this.contextSignature(operation), ...this.parameterSignatures(operation)];
+    private signature(operation: ast.Operation, count: number): Type[] {
+        return [this.contextSignature(operation), ...this.parameterSignatures(operation, count)];
     }
 
     private callResult(operation: ast.Operation, actual: Type[]): Type {
         const bindings = new Map<string, Type>();
-        this.signature(operation).forEach((expected, i) => unify(expected, actual[i], bindings));
+        this.signature(operation, actual.length - 1).forEach((expected, i) => unify(expected, actual[i], bindings));
         return substitute(this.resultSignature(operation), bindings, UNKNOWN);
     }
 
@@ -602,6 +644,8 @@ export class Typing {
                 return source === MODULE && args.length === 2 ? strings[1] === undefined ? UNKNOWN : this.resolvedType(args[0], strings[1]) : undefined;
             // ATOL: select(type)
             case 'select': return argumentMeta && actualSource.kind === 'collection' ? collectionOf(actualSource.collection, argumentMeta) : argumentMeta;
+            // ATOL: the part of a tuple
+            case 'get': return strings[0] === undefined ? undefined : partsOf(source).get(strings[0]);
             // ATOL: collectTo('Rule')
             case 'collectTo': {
                 const rule = this.rulesByName.get(strings[0] ?? '');
@@ -708,7 +752,7 @@ export function asCollection(type: Type): CollectionType {
     if (type.kind === 'collection') {
         return type;
     }
-    return isUnknownOrVoid(type) ? collectionOf('Collection', UNKNOWN) : collectionOf('OrderedSet', type);
+    return isUnknownOrVoid(type) ? collectionOf('?', UNKNOWN) : collectionOf('OrderedSet', type);
 }
 
 /** Whether a class can have members that are not known, because one of its super types is not found. */
