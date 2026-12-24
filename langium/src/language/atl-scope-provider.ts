@@ -1,10 +1,24 @@
 import { type AstNode, AstUtils, DefaultScopeProvider, EMPTY_SCOPE, type ReferenceInfo, type Scope, stream, StreamScope, type URI, UriUtils } from 'langium';
+import type { Typings } from '../typing/typings.js';
+import type { AtlServices } from './atl-module.js';
 import * as ast from './generated/ast.js';
+
+/** The scheme of the documents that declare the operations of ATL. */
+export const SIGNATURES_SCHEME = 'atl-signatures';
 
 /** The variables that ATL defines, without any declaration. */
 export const PREDEFINED_VARIABLES: readonly string[] = ['self', 'thisModule'];
 
+type MemberCall = ast.NavigationOrAttributeCallExp | ast.OperationCallExp | ast.CollectionOperationCallExp;
+
 export class AtlScopeProvider extends DefaultScopeProvider {
+
+    private readonly typings: () => Typings;
+
+    constructor(services: AtlServices) {
+        super(services);
+        this.typings = () => services.typing.Typings;
+    }
 
     override getScope(context: ReferenceInfo): Scope {
         const { container, property } = context;
@@ -26,7 +40,8 @@ export class AtlScopeProvider extends DefaultScopeProvider {
                 return this.libraries(context);
             case 'NavigationOrAttributeCallExp.feature':
             case 'OperationCallExp.operation':
-                return this.membersOfThisModule(container as ast.NavigationOrAttributeCallExp | ast.OperationCallExp);
+            case 'CollectionOperationCallExp.operation':
+                return this.members(container as MemberCall);
             default:
                 return EMPTY_SCOPE;
         }
@@ -48,18 +63,26 @@ export class AtlScopeProvider extends DefaultScopeProvider {
         return new StreamScope(stream(libraries.sort((a, b) => distance(from, a.documentUri) - distance(from, b.documentUri))));
     }
 
-    /** The helpers without a context and the rules that can be called. The members of other values depend on their type. */
-    protected membersOfThisModule(call: ast.NavigationOrAttributeCallExp | ast.OperationCallExp): Scope {
-        if (!isThisModule(call.source)) {
-            return EMPTY_SCOPE;
+    /** The helpers and the rules that a call can denote. The members that a metamodel declares are not ATL elements. */
+    protected members(call: MemberCall): Scope {
+        const typing = this.typings().get(call);
+        const isInFile = (node: AstNode) => AstUtils.findRootNode(node).$document?.uri.scheme !== SIGNATURES_SCHEME;
+        const target = ast.isNavigationOrAttributeCallExp(call) ? typing.property(call)?.declaration : typing.callTarget(call);
+        if (target && '$type' in target && isInFile(target)) {
+            return this.createScopeForNodes([target]);
         }
+        // Even if the arguments are wrong, or if ATL would choose another one
+        return !target && isThisModule(call.source) ? this.membersOfThisModule(call) : EMPTY_SCOPE;
+    }
+
+    protected membersOfThisModule(call: MemberCall): Scope {
         const features = visibleUnits(AstUtils.findRootNode(call) as ast.Unit)
             .flatMap(helpers)
             .filter(h => h.definition && !h.definition.context)
             .map(h => h.definition.feature);
-        return ast.isOperationCallExp(call)
-            ? this.createScopeForNodes([...features.filter(ast.isOperation), ...rules(call).filter(r => !ast.isMatchedRule(r))])
-            : this.createScopeForNodes(features.filter(ast.isAttribute));
+        return ast.isNavigationOrAttributeCallExp(call)
+            ? this.createScopeForNodes(features.filter(ast.isAttribute))
+            : this.createScopeForNodes([...features.filter(ast.isOperation), ...rules(call).filter(r => !ast.isMatchedRule(r))]);
     }
 }
 
@@ -142,15 +165,14 @@ function distance(from: URI, to: URI): number {
     return UriUtils.relative(UriUtils.dirname(from), to).split('/').length;
 }
 
-const IDENTIFIERS = /<[^<>]*?\sid\s*=\s*(["'])\.?(.*?)\1/g;
+const IDENTIFIERS = /<([\w:.-]+)[^<>]*?\sid\s*=\s*(["'])\.?(.*?)\2/g;
 
 /**
- * Whether a variable is an element of the SVG that is the content of a target element of its rule. ATLc defines a
- * variable for each of those that have an id.
+ * The elements that have an id in the SVG that is the content of a target element of a rule, by this id. ATLc defines
+ * a variable for each of them.
  */
-export function isSvgElement(expression: ast.VariableExp): boolean {
-    const rule = AstUtils.getContainerOfType(expression, ast.isRule);
+export function svgElements(node: AstNode): Map<string, string> {
+    const rule = AstUtils.getContainerOfType(node, ast.isRule);
     const contents = rule?.outPattern?.elements.flatMap(e => e.bindings).filter(b => b.propertyName === 'content').map(b => b.value) ?? [];
-    return contents.some(c => ast.isStringExp(c)
-        && [...c.stringSymbol.matchAll(IDENTIFIERS)].some(m => m[2] === expression.referredVariable.$refText));
+    return new Map(contents.filter(ast.isStringExp).flatMap(c => [...c.stringSymbol.matchAll(IDENTIFIERS)]).map(m => [m[3], m[1]]));
 }

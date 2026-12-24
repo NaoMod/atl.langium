@@ -46,6 +46,7 @@ export function metamodelDeclarations(document: TextDocument): Declaration[] {
 /** Finds and reads the metamodels of the transformations. */
 export class Metamodels {
 
+    readonly ecore: Metamodel;
     private readonly files = new Map<string, MetamodelFile | Error>();
     private readonly resolutions = new WeakMap<LangiumDocument, Resolution>();
     private workspaceFiles: URI[] = [];
@@ -60,6 +61,7 @@ export class Metamodels {
             [c, ...c.properties, ...c.operations].forEach(e => delete e.location);
         }
         this.files.set(ECORE_URI, ecore);
+        this.ecore = new Metamodel(ecore.packages);
     }
 
     /** The metamodel that a unit calls by this name, if it is known. */

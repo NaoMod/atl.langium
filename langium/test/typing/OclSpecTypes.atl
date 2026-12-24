@@ -1,0 +1,181 @@
+-- One helper per typing rule: the declared type of each helper is the type
+-- that the OCL specification gives to its expression. OclSpecTypingTest
+-- checks that the inferred type is exactly the declared one.
+-- Reference: OCL 2.3.1, formal/12-01-01 (same standard library as OCL 2.4),
+-- chapter 11 for operations, chapter 8 for expressions. Where ATL departs
+-- from OCL, the ATL language guide wins (marked "ATL:"):
+-- https://help.eclipse.org/latest/topic/org.eclipse.m2m.atl.doc/guide/user/The-ATL-Language.html
+-- The kinds of collections are compared too.
+-- @nsURI Ecore=http://www.eclipse.org/emf/2002/Ecore
+library OclSpecTypes;
+
+-- 11.5.1 Real
+helper def: realPlus : Real = 1.5 + 2.5;
+helper def: realMinus : Real = 1.5 - 2;
+helper def: realTimes : Real = 1.5 * 2;
+helper def: realDivide : Real = 1.5 / 2;
+helper def: realNeg : Real = -1.5;
+helper def: realAbs : Real = 1.5.abs();
+helper def: realFloor : Integer = 1.5.floor();
+helper def: realRound : Integer = 1.5.round();
+helper def: realMax : Real = 1.5.max(2.5);
+helper def: realMin : Real = 1.5.min(2.5);
+helper def: realLt : Boolean = 1.5 < 2;
+helper def: realToString : String = 1.5.toString();
+
+-- 11.5.2 Integer
+helper def: intNeg : Integer = -(1);
+helper def: intPlus : Integer = 1 + 2;
+helper def: intMinus : Integer = 1 - 2;
+helper def: intTimes : Integer = 2 * 3;
+helper def: intDivide : Real = 1 / 2;
+helper def: intAbs : Integer = (-1).abs();
+helper def: intDiv : Integer = 7.div(2);
+helper def: intMod : Integer = 7.mod(2);
+helper def: intMax : Integer = 1.max(2);
+helper def: intMin : Integer = 1.min(2);
+helper def: intToString : String = 1.toString();
+helper def: intPlusReal : Real = 1 + 2.5;
+helper def: intTimesReal : Real = 2 * 2.5;
+helper def: intGe : Boolean = 1 >= 2;
+
+-- 11.5.3 String
+helper def: strSize : Integer = 'abc'.size();
+helper def: strConcat : String = 'a'.concat('b');
+helper def: strPlus : String = 'a' + 'b';
+helper def: strSubstring : String = 'abc'.substring(1, 2);
+helper def: strToInteger : Integer = '1'.toInteger();
+helper def: strToReal : Real = '1.5'.toReal();
+helper def: strIndexOf : Integer = 'abc'.indexOf('b');
+helper def: strLt : Boolean = 'a' < 'b';
+
+-- 11.5.4 Boolean
+helper def: boolOr : Boolean = true or false;
+helper def: boolAnd : Boolean = true and false;
+helper def: boolXor : Boolean = true xor false;
+helper def: boolNot : Boolean = not true;
+helper def: boolImplies : Boolean = true implies false;
+
+-- 11.3.1 OclAny
+helper def: anyEq : Boolean = 1 = 2;
+helper def: anyNeq : Boolean = 1 <> 2;
+helper def: anyIsUndefined : Boolean = 1.oclIsUndefined();
+helper def: anyIsKindOf : Boolean = 1.oclIsKindOf(Integer);
+helper def: anyAsType : Integer = 1.5.oclAsType(Integer);
+
+-- 11.7.1 Collection
+helper def: ints : Sequence(Integer) = Sequence {1, 2, 3};
+helper def: colSize : Integer = thisModule.ints->size();
+helper def: colIncludes : Boolean = thisModule.ints->includes(1);
+helper def: colExcludes : Boolean = thisModule.ints->excludes(1);
+helper def: colCount : Integer = thisModule.ints->count(1);
+helper def: colIncludesAll : Boolean = thisModule.ints->includesAll(Sequence {1});
+helper def: colIsEmpty : Boolean = thisModule.ints->isEmpty();
+helper def: colNotEmpty : Boolean = thisModule.ints->notEmpty();
+helper def: colSum : Integer = thisModule.ints->sum();
+-- (Collection::max and min are not in ATL)
+helper def: colAsSet : Set(Integer) = thisModule.ints->asSet();
+helper def: colAsBag : Bag(Integer) = thisModule.ints->asBag();
+helper def: colAsSequence : Sequence(Integer) = thisModule.ints->asSequence();
+helper def: colAsOrderedSet : OrderedSet(Integer) = thisModule.ints->asOrderedSet();
+
+-- 11.7.2 - 11.7.5 Set, OrderedSet, Bag, Sequence
+helper def: seqUnion : Sequence(Integer) = thisModule.ints->union(Sequence {4});
+helper def: setUnion : Set(Integer) = Set {1}->union(Set {2});
+helper def: setIntersection : Set(Integer) = Set {1}->intersection(Set {2});
+helper def: setMinus : Set(Integer) = Set {1} - Set {2};
+helper def: seqIncluding : Sequence(Integer) = thisModule.ints->including(4);
+helper def: seqExcluding : Sequence(Integer) = thisModule.ints->excluding(1);
+helper def: seqAppend : Sequence(Integer) = thisModule.ints->append(4);
+helper def: seqPrepend : Sequence(Integer) = thisModule.ints->prepend(0);
+helper def: seqInsertAt : Sequence(Integer) = thisModule.ints->insertAt(1, 0);
+helper def: seqSubSequence : Sequence(Integer) = thisModule.ints->subSequence(1, 2);
+helper def: seqAt : Integer = thisModule.ints->at(1);
+helper def: seqFirst : Integer = thisModule.ints->first();
+helper def: seqLast : Integer = thisModule.ints->last();
+helper def: seqIndexOf : Integer = thisModule.ints->indexOf(2);
+helper def: seqReverse : Sequence(Integer) = thisModule.ints->reverse();
+helper def: nested : Sequence(Sequence(Integer)) = Sequence {Sequence {1}, Sequence {2}};
+helper def: seqFlatten : Sequence(Integer) = thisModule.nested->flatten();
+
+-- 11.9 iterators
+helper def: itSelect : Sequence(Integer) = thisModule.ints->select(i | i > 1);
+helper def: itReject : Sequence(Integer) = thisModule.ints->reject(i | i > 1);
+helper def: itCollect : Sequence(String) = thisModule.ints->collect(i | i.toString());
+-- ATL: collect has the semantics of OCL collectNested (no flattening), and
+-- collectNested is not an ATL iterator
+helper def: itCollectDoesNotFlatten : Sequence(Sequence(Integer)) = thisModule.nested->collect(s | s);
+helper def: itSortedBy : Sequence(Integer) = thisModule.ints->sortedBy(i | -i);
+helper def: itAny : Integer = thisModule.ints->any(i | i > 1);
+helper def: itOne : Boolean = thisModule.ints->one(i | i > 1);
+helper def: itExists : Boolean = thisModule.ints->exists(i | i > 1);
+helper def: itForAll : Boolean = thisModule.ints->forAll(i | i > 1);
+helper def: itIsUnique : Boolean = thisModule.ints->isUnique(i | i);
+helper def: itIterate : String = thisModule.ints->iterate(i; acc : String = '' | acc + i.toString());
+
+-- 8.3 expressions
+-- 8.3.3: the type of an if is the most common supertype of then and else
+helper def: ifSame : Integer = if true then 1 else 2 endif;
+helper def: ifIntReal : Real = if true then 1 else 2.5 endif;
+-- 7.4.10 / 8.3.1: the type of a let is the type of its in expression
+helper def: letIn : String = let i : Integer = 1 in i.toString();
+-- 8.3.5 literals; a collection literal has the common supertype of its items
+helper def: litReal : Real = 1.5;
+helper def: litSeqMixed : Sequence(Real) = Sequence {1, 2.5};
+helper def: litSet : Set(String) = Set {'a'};
+helper def: litTuple : TupleType(a : Integer, b : String) = Tuple {a = 1, b = 'b'};
+helper def: tupleAccess : String = thisModule.litTuple.b;
+-- OclUndefined has type OclVoid, which conforms to every type (11.2.3)
+helper def: ifUndefined : Integer = if true then 1 else OclUndefined endif;
+
+-- navigation (7.5.3): a feature of multiplicity 0..1 or 1 has its type,
+-- a feature with upper bound > 1 a collection of it
+helper context Ecore!EClass def: navSingle : Ecore!EPackage = self.ePackage;
+helper context Ecore!EClass def: navMany : OrderedSet(Ecore!EStructuralFeature) = self.eStructuralFeatures;
+helper context Ecore!EClass def: navAttribute : String = self.name;
+helper context Ecore!EClass def: navBoolean : Boolean = self.abstract;
+helper context Ecore!EClass def: navManyCollect : Sequence(String) = self.eStructuralFeatures->collect(f | f.name);
+-- ATL: no flattening by collect
+helper context Ecore!EClass def: navManyOfMany : Sequence(OrderedSet(Ecore!EClass)) = self.eSuperTypes->collect(c | c.eSuperTypes);
+helper context Ecore!EClass def: navImplicitCollect : Sequence(String) = self.eSuperTypes.name;
+helper context Ecore!EClass def: asTypeNav : Ecore!EClass = self.eSuperTypes->first().oclAsType(Ecore!EClass);
+
+-- operations of ATL: the type of the source is kept
+helper def: atlDebug : Integer = 1.debug('message');
+helper def: atlDebugCollection : Sequence(Integer) = Sequence {1}->debug('message');
+helper context Ecore!EClass def: atlRefSetValue : Ecore!EClass = self.refSetValue('name', 'a');
+helper def: atlSymetricDifference : Set(Integer) = Set {1}->symetricDifference(Set {2});
+helper def: setSymmetricDifference : Set(Integer) = Set {1}->symmetricDifference(Set {2});
+helper def: atlGetValues : Bag(String) = Map {(1, 'a')}.getValues();
+
+-- The kinds of collections (11.7 and 11.9)
+helper def: aSet : Set(Integer) = Set {1, 2};
+helper def: aBag : Bag(Integer) = Bag {1, 1};
+helper def: anOrderedSet : OrderedSet(Integer) = OrderedSet {1, 2};
+helper def: setCollect : Bag(String) = thisModule.aSet->collect(i | i.toString());
+helper def: bagCollect : Bag(String) = thisModule.aBag->collect(i | i.toString());
+helper def: orderedSetCollect : Sequence(String) = thisModule.anOrderedSet->collect(i | i.toString());
+helper def: setSelect : Set(Integer) = thisModule.aSet->select(i | i > 1);
+helper def: bagReject : Bag(Integer) = thisModule.aBag->reject(i | i > 1);
+helper def: setSortedBy : OrderedSet(Integer) = thisModule.aSet->sortedBy(i | -i);
+helper def: bagSortedBy : Sequence(Integer) = thisModule.aBag->sortedBy(i | -i);
+helper def: setIncluding : Set(Integer) = thisModule.aSet->including(3);
+helper def: bagUnion : Bag(Integer) = thisModule.aBag->union(Set {3});
+helper def: orderedSetAppend : OrderedSet(Integer) = thisModule.anOrderedSet->append(3);
+helper def: orderedSetInsertAt : OrderedSet(Integer) = thisModule.anOrderedSet->insertAt(1, 3);
+helper def: orderedSetReverse : OrderedSet(Integer) = thisModule.anOrderedSet->reverse();
+helper def: orderedSetSub : OrderedSet(Integer) = thisModule.anOrderedSet->subOrderedSet(1, 2);
+helper def: setFlatten : Set(Integer) = Set {Sequence {1}, Sequence {2}}->flatten();
+helper def: ifKinds : Collection(Integer) = if true then thisModule.aSet else thisModule.ints endif;
+
+-- The result has the common supertype of the elements
+helper def: includingReal : Sequence(Real) = thisModule.ints->including(1.5);
+helper def: unionReals : Sequence(Real) = thisModule.ints->union(Sequence {1.5});
+-- an empty literal has no element type of its own
+helper def: emptyIncluding : Sequence(Integer) = Sequence {}->including(1);
+helper def: emptyUnion : Sequence(Integer) = Sequence {}->union(thisModule.ints);
+helper def: ifEmpty : Sequence(Integer) = if true then Sequence {} else thisModule.ints endif;
+helper def: mapMixed : Map(String, Real) = Map {('a', 1), ('b', 2.5)};
+helper def: tupleOfCollection : Set(Integer) = Tuple {s = Set {1}}.s;
+helper def: allInstances : Set(Ecore!EClass) = Ecore!EClass.allInstances();
+helper def: letInferred : Integer = let x : INFER!TYPE = 1 + 1 in x;
