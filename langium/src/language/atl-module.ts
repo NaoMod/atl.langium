@@ -1,9 +1,15 @@
 import { type Module, inject } from 'langium';
-import { createDefaultModule, createDefaultSharedModule, type DefaultSharedModuleContext, type LangiumServices, type LangiumSharedServices, type PartialLangiumServices } from 'langium/lsp';
+import { createDefaultModule, createDefaultSharedModule, type DefaultSharedModuleContext, type LangiumServices, type LangiumSharedServices, type PartialLangiumServices, type PartialLangiumSharedServices } from 'langium/lsp';
 import { AtlGeneratedModule, AtlGeneratedSharedModule } from './generated/module.js';
 import { AtlDocumentValidator } from './atl-document-validator.js';
-import { AtlScopeComputation } from './atl-scope-computation.js';
+import { AtlCompletionProvider } from './atl-completion-provider.js';
+import { AtlDefinitionProvider } from './atl-definition-provider.js';
+import { AtlDocumentBuilder } from './atl-document-builder.js';
+import { AtlNameProvider, AtlScopeComputation } from './atl-names.js';
+import { AtlScopeProvider } from './atl-scope-provider.js';
 import { AtlValueConverter } from './atl-value-converter.js';
+import { AtlDocumentUpdateHandler, AtlWorkspaceManager } from './atl-workspace.js';
+import { Metamodels } from '../metamodel/metamodels.js';
 import { AtlValidator, registerValidationChecks } from './atl-validator.js';
 
 /**
@@ -19,7 +25,15 @@ export type AtlAddedServices = {
  * Union of Langium default services and your custom services - use this as constructor parameter
  * of custom service classes.
  */
-export type AtlServices = LangiumServices & AtlAddedServices
+export type AtlServices = Omit<LangiumServices, 'shared'> & AtlAddedServices & { shared: AtlSharedServices }
+
+export type AtlAddedSharedServices = {
+    metamodel: {
+        Metamodels: Metamodels
+    }
+}
+
+export type AtlSharedServices = LangiumSharedServices & AtlAddedSharedServices
 
 /**
  * Dependency injection module that overrides Langium default services and contributes the
@@ -31,11 +45,30 @@ export const AtlModule: Module<AtlServices, PartialLangiumServices & AtlAddedSer
         ValueConverter: () => new AtlValueConverter()
     },
     references: {
-        ScopeComputation: services => new AtlScopeComputation(services)
+        NameProvider: () => new AtlNameProvider(),
+        ScopeComputation: services => new AtlScopeComputation(services),
+        ScopeProvider: services => new AtlScopeProvider(services)
+    },
+    lsp: {
+        CompletionProvider: services => new AtlCompletionProvider(services),
+        DefinitionProvider: services => new AtlDefinitionProvider(services)
     },
     validation: {
         DocumentValidator: services => new AtlDocumentValidator(services),
-        AtlValidator: () => new AtlValidator()
+        AtlValidator: services => new AtlValidator(services)
+    }
+};
+
+const AtlSharedModule: Module<AtlSharedServices, PartialLangiumSharedServices & AtlAddedSharedServices> = {
+    lsp: {
+        DocumentUpdateHandler: services => new AtlDocumentUpdateHandler(services)
+    },
+    metamodel: {
+        Metamodels: services => new Metamodels(services)
+    },
+    workspace: {
+        DocumentBuilder: services => new AtlDocumentBuilder(services),
+        WorkspaceManager: services => new AtlWorkspaceManager(services)
     }
 };
 
@@ -55,12 +88,13 @@ export const AtlModule: Module<AtlServices, PartialLangiumServices & AtlAddedSer
  * @returns An object wrapping the shared services and the language-specific services
  */
 export function createAtlServices(context: DefaultSharedModuleContext): {
-    shared: LangiumSharedServices,
+    shared: AtlSharedServices,
     Atl: AtlServices
 } {
     const shared = inject(
         createDefaultSharedModule(context),
-        AtlGeneratedSharedModule
+        AtlGeneratedSharedModule,
+        AtlSharedModule
     );
     const Atl = inject(
         createDefaultModule({ shared }),
@@ -69,6 +103,8 @@ export function createAtlServices(context: DefaultSharedModuleContext): {
     );
     shared.ServiceRegistry.register(Atl);
     registerValidationChecks(Atl);
+    // Created now, as it listens to the builds
+    shared.workspace.WorkspaceManager;
     if (!context.connection) {
         // We don't run inside a language server
         // Therefore, initialize the configuration provider instantly

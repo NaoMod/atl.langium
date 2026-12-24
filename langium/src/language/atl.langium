@@ -1,5 +1,10 @@
 grammar Atl
 
+// What the references can target
+type Variable = Iterator | VariableDeclaration | RuleVariableDeclaration | Parameter | InPatternElement | OutPatternElement;
+type Callable = Operation | CalledRule | LazyMatchedRule;
+type AnyMatchedRule = MatchedRule | LazyMatchedRule;
+
 entry Unit:
     (Module | Library | Query);
 
@@ -20,7 +25,7 @@ Library:
     (helpers+=Helper)*;
 
 LibraryRef:
-    'uses' name=ID ';';
+    'uses' unit=[Library:ID] ';';
 
 ModuleElement:
     Helper | Rule;
@@ -59,7 +64,7 @@ CalledRule:
     '}';
 
 fragment RuleDefinition:
-     isAbstract?='abstract'? isRefining?='refining'? 'rule' name=ID ('extends' superRule=[Rule:ID])?;
+     isAbstract?='abstract'? isRefining?='refining'? 'rule' name=ID ('extends' superRule=[AnyMatchedRule:ID])?;
 
 fragment RuleVariables:
     'using' '{' (variables+=RuleVariableDeclaration)* '}';
@@ -105,13 +110,13 @@ OutPatternElement:
 SimpleOutPatternElement:
     varName=ID ':' type=OclType
     ('in' model=[OclModel:ID])?
-    ('mapsTo' sourceElement=ID)? // fixme cross reference not working
+    ('mapsTo' sourceElement=[InPatternElement:ID])?
     ('->' '(' (reverseBindings+=OclExpression (',' reverseBindings+=OclExpression)*)? ')')?
     Bindings?;
 
 ForEachOutPatternElement:
     varName=ID ':' 'distinct' type=OclType 'foreach' '(' iterator=Iterator 'in' collection=OclExpression ')'
-    ('mapsTo' sourceElement=ID)?
+    ('mapsTo' sourceElement=[InPatternElement:ID])?
     Bindings?;
 
 fragment Bindings:
@@ -166,11 +171,11 @@ NotExp infers OclExpression:
 
 CallExp infers OclExpression:
     PrimaryOclExp (
-        ({infer OperationCallExp.source=current} '.' operationName=IdentifierOrKeyword '(' (arguments+=OclExpression (',' arguments+=OclExpression)*)? ')') |
-        ({infer NavigationOrAttributeCallExp.source=current} '.' name=IdentifierOrKeyword) |
+        ({infer OperationCallExp.source=current} '.' operation=[Callable:IdentifierOrKeyword] '(' (arguments+=OclExpression (',' arguments+=OclExpression)*)? ')') |
+        ({infer NavigationOrAttributeCallExp.source=current} '.' feature=[Attribute:IdentifierOrKeyword]) |
         ({infer IteratorExp.source=current} '->' name=ID '(' iterators+=Iterator (',' iterators+=Iterator)* '|' body=OclExpression ')') |
         ({infer IterateExp.source=current} '->' 'iterate' '(' iterators+=Iterator (',' iterators+=Iterator)* ';' result=VariableDeclaration '|' body=OclExpression ')') |
-        ({infer CollectionOperationCallExp.source=current} '->' operationName=ID '(' (arguments+=OclExpression (',' arguments+=OclExpression)*)? ')')
+        ({infer CollectionOperationCallExp.source=current} '->' operation=[Callable:ID] '(' (arguments+=OclExpression (',' arguments+=OclExpression)*)? ')')
     )*;
 
 Iterator:
@@ -180,7 +185,7 @@ PrimaryOclExp infers OclExpression:
     VariableExp | OclUndefinedExp | PrimitiveExp | IfExp | SuperExp | EnumLiteralExp | CollectionExp | MapExp | TupleExp | OclType | '(' OclExpression ')';
 
 VariableExp:
-    referredVariable=ID; //TODO cross reference
+    referredVariable=[Variable:ID];
 
 OclUndefinedExp:
     {infer OclUndefinedExp} 'OclUndefined';
@@ -248,7 +253,6 @@ TuplePart:
 OclModel:
     name=ID ':' metamodel=Metamodel;
 
-// Declared by its first use, as 'model=[...]' of OclModelElement needs a named target
 Metamodel:
     name=ID;
 

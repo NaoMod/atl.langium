@@ -60,6 +60,19 @@
                 "configuration": "./language-configuration.json"
             }
         ],
+        "configuration": {
+            "title": "ATL",
+            "properties": {
+                "atl.metamodels": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    },
+                    "default": {},
+                    "markdownDescription": "The metamodels that the transformations do not declare with `-- @path` or `-- @nsURI`, by name: the path of an `.ecore` or `.xcore` file in the workspace, or the URI of its package. For example `{\"Constraints\": \"model/constraints.xcore\"}`."
+                }
+            }
+        },
         "grammars": [
             {
                 "language": "atl",
