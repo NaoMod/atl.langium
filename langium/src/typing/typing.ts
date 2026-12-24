@@ -60,6 +60,8 @@ export interface TypingContext {
     units: readonly ast.Unit[]
     /** The libraries that only declare signatures: their contents are not typed. */
     signatures: readonly ast.Unit[]
+    /** Which of them is only used when no other operation matches. Its operations can be variadic. */
+    fallback?: ast.Unit
     metamodel(node: AstNode, name: string): Metamodel | undefined
 }
 
@@ -200,7 +202,7 @@ export class Typing {
     helperToString(feature: ast.OclFeature): string {
         const context = this.contextSignature(feature);
         const parameters = ast.isOperation(feature)
-            ? `(${feature.parameters.map(p => `${p.varName} : ${typeToString(this.signatureType(p.type))}`).join(', ')})`
+            ? `(${feature.parameters.map(p => `${p.varName} : ${typeToString(this.signatureType(p.type))}${this.isVariadic(feature) ? '…' : ''}`).join(', ')})`
             : '';
         return `helper ${context === MODULE ? '' : `context ${typeToString(context)} `}def: ${feature.name}${parameters} : ${typeToString(this.resultSignature(feature))}`;
     }
@@ -501,23 +503,36 @@ export class Typing {
 
     /** The helpers with the name and the number of arguments of a call. */
     private candidates(call: Call): ast.Operation[] {
-        return (this.operations.get(operationName(call)!) ?? []).filter(o => o.parameters.length === call.arguments.length);
+        return (this.operations.get(operationName(call)!) ?? []).filter(o => o.parameters.length === call.arguments.length || this.isVariadic(o));
+    }
+
+    private isFallback(operation: ast.Operation): boolean {
+        return this.context.fallback !== undefined && AstUtils.findRootNode(operation) === this.context.fallback;
+    }
+
+    /** Whether the only parameter of an operation of ATLc stands for any number of arguments. */
+    private isVariadic(operation: ast.Operation): boolean {
+        return operation.parameters[0]?.varName === 'others' && this.isFallback(operation);
     }
 
     private callHelper(call: Call, source: Type, args: Type[]): Type | undefined {
         const candidates = this.candidates(call);
+        const count = args.length;
         const actual = [source, ...args];
-        let matching = candidates.filter(o => this.accepts(source, this.contextSignature(o)) && allConformTo(args, this.parameterSignatures(o)));
+        let matching = candidates.filter(o => this.accepts(source, this.contextSignature(o)) && allConformTo(args, this.parameterSignatures(o, count)));
+        if (matching.some(o => !this.isFallback(o))) {
+            matching = matching.filter(o => !this.isFallback(o));
+        }
         if (matching.length === 0) {
-            matching = candidates.filter(o => (this.contextSignature(o) !== MODULE || source === MODULE) && allConformTo(actual, this.signature(o), true));
+            matching = candidates.filter(o => (this.contextSignature(o) !== MODULE || source === MODULE) && allConformTo(actual, this.signature(o, count), true));
             if (matching.length === 0) {
                 return undefined;
             }
             // the kind of an unknown source is not known either
             if (this.inferredType(call.source) !== UNKNOWN) {
                 const toString = (types: Type[]) => types.map(t => typeToString(withoutVariables(t))).join(', ');
-                const expected = new Set(matching.map(o => toString(this.signature(o))));
-                const isPossible = matching.some(o => this.signature(o).every((type, i) => mayConformTo(actual[i], type)));
+                const expected = new Set(matching.map(o => toString(this.signature(o, count))));
+                const isPossible = matching.some(o => this.signature(o, count).every((type, i) => mayConformTo(actual[i], type)));
                 this.report(isPossible ? 'warning' : 'error', 'collection-kind', call,
                     `Operation '${operationName(call)}' is called with ${toString(actual)}, but expects ${[...expected].join(' or ')}.`);
             }
@@ -544,7 +559,7 @@ export class Typing {
             const isUncertain = result === ANY || result === REAL;
             return !isUncertain || results.every(t => t === result) ? result : UNKNOWN;
         }
-        const operation = mostSpecific(matching, o => this.signature(o))!;
+        const operation = mostSpecific(matching, o => this.signature(o, count))!;
         this.callTargets.set(call, operation);
         return this.callResult(operation, actual);
     }
@@ -561,10 +576,10 @@ export class Typing {
         }
         const [operation] = candidates;
         const target = operation ?? classOperations[0];
-        const expected = operation ? this.parameterSignatures(operation) : classOperations[0].parameters.map(typeOfElement);
+        const expected = operation ? this.parameterSignatures(operation, args.length) : classOperations[0].parameters.map(typeOfElement);
         args.forEach((actual, i) => {
             if (!conformsTo(actual, expected[i], true)) {
-                const parameter = operation ? operation.parameters[i].varName : classOperations[0].parameters[i].name;
+                const parameter = operation ? (operation.parameters[i] ?? operation.parameters[0]).varName : classOperations[0].parameters[i].name;
                 this.report(mayConformTo(actual, expected[i]) ? 'warning' : 'error', 'incompatible-types', call.arguments[i], `The argument '${parameter}' of '${operationName(call)}' is `
                     + `${withArticle(actual)}, but ${withArticle(withoutVariables(expected[i]))} is expected.`);
             }
@@ -573,18 +588,20 @@ export class Typing {
         return operation ? this.callResult(operation, [source, ...args]) : typeOfElement(classOperations[0]);
     }
 
-    private parameterSignatures(operation: ast.Operation): Type[] {
-        return operation.parameters.map(p => this.signatureType(p.type));
+    /** The types of the parameters for a number of arguments. */
+    private parameterSignatures(operation: ast.Operation, count: number): Type[] {
+        const types = operation.parameters.map(p => this.signatureType(p.type));
+        return this.isVariadic(operation) ? Array.from({ length: count }, () => types[0]) : types;
     }
 
     /** The types of the source and of the arguments. */
-    private signature(operation: ast.Operation): Type[] {
-        return [this.contextSignature(operation), ...this.parameterSignatures(operation)];
+    private signature(operation: ast.Operation, count: number): Type[] {
+        return [this.contextSignature(operation), ...this.parameterSignatures(operation, count)];
     }
 
     private callResult(operation: ast.Operation, actual: Type[]): Type {
         const bindings = new Map<string, Type>();
-        this.signature(operation).forEach((expected, i) => unify(expected, actual[i], bindings));
+        this.signature(operation, actual.length - 1).forEach((expected, i) => unify(expected, actual[i], bindings));
         return substitute(this.resultSignature(operation), bindings, UNKNOWN);
     }
 

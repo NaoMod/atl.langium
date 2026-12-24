@@ -244,3 +244,126 @@ context Collection(Real) def: "/"(o : Integer) : Collection(Collection(Real))
 context Collection(String) def: join(sep : String) : String
 `;
 
+/**
+ * The operations of the constraints of ATLc that its compiler and its solvers know. They are only searched when no other
+ * operation matches. A parameter named `others` stands for any number of arguments. The operators that start with a dot
+ * apply to the elements of two collections one by one.
+ */
+export const ATLC_SIGNATURES = `
+context Integer def: sqr() : Integer
+context Integer def: neg() : Integer
+context Integer def: dist(o : Integer) : Integer
+context Real def: sqr() : Real
+context Real def: neg() : Real
+context Real def: dist(o : Real) : Real
+context Integer def: "mod"(o : Integer) : Integer
+context Real def: "mod"(o : Real) : Real
+context Real def: pow(o : Real) : Real
+context Real def: "^"(o : Real) : Real
+context Boolean def: imp(o : Boolean) : Boolean
+context Boolean def: reify() : Integer
+context Collection(Boolean) def: reify() : Collection(Integer)
+context Real def: stay() : Boolean
+context Real def: stay(strength : OclAny) : Boolean
+context Real def: stay(strength : OclAny, weight : Real) : Boolean
+context Collection(Real) def: stay() : Boolean
+context Collection(Real) def: stay(strength : OclAny) : Boolean
+context Collection(Real) def: stay(strength : OclAny, weight : Real) : Boolean
+context Real def: suggest(value : Real) : Boolean
+context Collection(Real) def: suggest(value : OclAny) : Boolean
+context TP!E def: toConstant() : TP!E
+context TP!E def: var() : TP!E
+context OclAny def: asExp() : TP!Unknown
+context OclAny def: asExpression() : TP!Unknown
+context OclAny def: toExp() : TP!Unknown
+context OclAny def: toExpression() : TP!Unknown
+context Collection(TP!E) def: product() : TP!E
+context Integer def: sum() : Integer
+context Integer def: product() : Integer
+context Real def: sum() : Real
+context Real def: product() : Real
+context Collection(OclAny) def: allDifferent(others : OclAny) : Boolean
+context Real def: allDifferent(others : OclAny) : Boolean
+context Collection(OclAny) def: allDifferentExcept0(others : OclAny) : Boolean
+context Real def: allDifferentExcept0(others : OclAny) : Boolean
+context Real def: elementOf(others : Real) : Boolean
+context Real def: includes(others : Real) : Boolean
+context Collection(Integer) def: sqr() : Collection(Integer)
+context Collection(Real) def: sqr() : Collection(Real)
+context Collection(Integer) def: neg() : Collection(Integer)
+context Collection(Real) def: neg() : Collection(Real)
+context Collection(Integer) def: abs() : Collection(Integer)
+context Collection(Real) def: abs() : Collection(Real)
+context Collection(Integer) def: min(o : Integer) : Collection(Integer)
+context Collection(Real) def: min(o : Real) : Collection(Real)
+context Collection(Integer) def: min(o : Collection(Integer)) : Collection(Integer)
+context Collection(Real) def: min(o : Collection(Real)) : Collection(Real)
+context Collection(Integer) def: max(o : Integer) : Collection(Integer)
+context Collection(Real) def: max(o : Real) : Collection(Real)
+context Collection(Integer) def: max(o : Collection(Integer)) : Collection(Integer)
+context Collection(Real) def: max(o : Collection(Real)) : Collection(Real)
+context Collection(Integer) def: dist(o : Integer) : Collection(Integer)
+context Collection(Real) def: dist(o : Real) : Collection(Real)
+context Collection(Integer) def: dist(o : Collection(Integer)) : Collection(Integer)
+context Collection(Real) def: dist(o : Collection(Real)) : Collection(Real)
+context Collection(Integer) def: "mod"(o : Integer) : Collection(Integer)
+context Collection(Real) def: "mod"(o : Real) : Collection(Real)
+context Collection(Integer) def: "mod"(o : Collection(Integer)) : Collection(Integer)
+context Collection(Real) def: "mod"(o : Collection(Real)) : Collection(Real)
+context Collection(Integer) def: pow(o : Integer) : Collection(Integer)
+context Collection(Real) def: pow(o : Real) : Collection(Real)
+context Collection(Integer) def: pow(o : Collection(Integer)) : Collection(Integer)
+context Collection(Real) def: pow(o : Collection(Real)) : Collection(Real)
+context Integer def: ".+"(o : Integer) : Integer
+context Collection(Integer) def: ".+"(o : Integer) : Collection(Integer)
+context Integer def: ".+"(o : Collection(Integer)) : Collection(Integer)
+context Collection(Integer) def: ".+"(o : Collection(Integer)) : Collection(Integer)
+context Real def: ".+"(o : Real) : Real
+context Collection(Real) def: ".+"(o : Real) : Collection(Real)
+context Real def: ".+"(o : Collection(Real)) : Collection(Real)
+context Collection(Real) def: ".+"(o : Collection(Real)) : Collection(Real)
+context Integer def: ".-"(o : Integer) : Integer
+context Collection(Integer) def: ".-"(o : Integer) : Collection(Integer)
+context Integer def: ".-"(o : Collection(Integer)) : Collection(Integer)
+context Collection(Integer) def: ".-"(o : Collection(Integer)) : Collection(Integer)
+context Real def: ".-"(o : Real) : Real
+context Collection(Real) def: ".-"(o : Real) : Collection(Real)
+context Real def: ".-"(o : Collection(Real)) : Collection(Real)
+context Collection(Real) def: ".-"(o : Collection(Real)) : Collection(Real)
+context Integer def: ".*"(o : Integer) : Integer
+context Collection(Integer) def: ".*"(o : Integer) : Collection(Integer)
+context Integer def: ".*"(o : Collection(Integer)) : Collection(Integer)
+context Collection(Integer) def: ".*"(o : Collection(Integer)) : Collection(Integer)
+context Real def: ".*"(o : Real) : Real
+context Collection(Real) def: ".*"(o : Real) : Collection(Real)
+context Real def: ".*"(o : Collection(Real)) : Collection(Real)
+context Collection(Real) def: ".*"(o : Collection(Real)) : Collection(Real)
+context Integer def: "./"(o : Integer) : Real
+context Collection(Integer) def: "./"(o : Integer) : Collection(Real)
+context Integer def: "./"(o : Collection(Integer)) : Collection(Real)
+context Collection(Integer) def: "./"(o : Collection(Integer)) : Collection(Real)
+context Real def: "./"(o : Real) : Real
+context Collection(Real) def: "./"(o : Real) : Collection(Real)
+context Real def: "./"(o : Collection(Real)) : Collection(Real)
+context Collection(Real) def: "./"(o : Collection(Real)) : Collection(Real)
+context Real def: ".<"(o : Real) : Boolean
+context Collection(Real) def: ".<"(o : Real) : Boolean
+context Real def: ".<"(o : Collection(Real)) : Boolean
+context Collection(Real) def: ".<"(o : Collection(Real)) : Boolean
+context Real def: ".<="(o : Real) : Boolean
+context Collection(Real) def: ".<="(o : Real) : Boolean
+context Real def: ".<="(o : Collection(Real)) : Boolean
+context Collection(Real) def: ".<="(o : Collection(Real)) : Boolean
+context Real def: ".>"(o : Real) : Boolean
+context Collection(Real) def: ".>"(o : Real) : Boolean
+context Real def: ".>"(o : Collection(Real)) : Boolean
+context Collection(Real) def: ".>"(o : Collection(Real)) : Boolean
+context Real def: ".>="(o : Real) : Boolean
+context Collection(Real) def: ".>="(o : Real) : Boolean
+context Real def: ".>="(o : Collection(Real)) : Boolean
+context Collection(Real) def: ".>="(o : Collection(Real)) : Boolean
+context OclAny def: ".="(o : OclAny) : Boolean
+context OclAny def: ".!="(o : OclAny) : Boolean
+context OclAny def: ".<>"(o : OclAny) : Boolean
+context OclAny def: "!="(o : OclAny) : Boolean
+`;

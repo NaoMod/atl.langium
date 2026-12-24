@@ -10,6 +10,12 @@ import * as ast from './generated/ast.js';
 /** The iterators that accept a single variable. */
 const SINGLE_ITERATORS = ['any', 'collect', 'collectNested', 'isUnique', 'one', 'reject', 'select', 'sortedBy'];
 
+/** The strengths that ATLc gives to a constraint. */
+const STRENGTHS = ['required', 'strong', 'medium', 'weak'];
+
+/** The operations that give an expression that another rule creates. */
+const GENERATED_EXPRESSIONS = ['asExp', 'asExpression', 'toExp', 'toExpression'];
+
 /**
  * Register custom validation checks.
  */
@@ -31,7 +37,8 @@ export function registerValidationChecks(services: AtlServices) {
         VariableExp: [validator.checkSelf, validator.checkTargetInSourcePattern, validator.checkInheritedVariable],
         SuperExp: validator.checkSuper,
         OperationCallExp: validator.checkResolveTemp,
-        BindingStat: validator.checkAssignment
+        BindingStat: validator.checkAssignment,
+        Binding: validator.checkConstraints
     };
     registry.register(checks, validator);
 }
@@ -215,6 +222,77 @@ export class AtlValidator {
         const declares = (models: ast.OclModel[]) => models.some(m => m.metamodel?.name === metamodel);
         if (module && metamodel && !declares(module.outModels) && (declares(module.inModels) || compiler === 'emftvm')) {
             accept('error', `No target model of the module has the metamodel '${metamodel}'.`, { node: element, property: 'type' });
+        }
+    }
+
+    // ---- constraints of ATLc
+
+    /** The values of these bindings are not computed: ATLc creates the constraints that they describe. */
+    checkConstraints(binding: ast.Binding, accept: ValidationAcceptor): void {
+        const { type } = binding.$container;
+        if (!ast.isOclModelElement(type) || type.metamodel?.$refText !== 'Constraints' || compilerOf(binding)) {
+            return;
+        }
+        // A group also has bindings with labels, for the compiler to TCSVG, which accepts other expressions
+        if (['value', 'exp'].includes(binding.propertyName)) {
+            this.checkConstraint(binding.value, accept);
+        }
+        for (const call of AstUtils.streamAst(binding).filter(ast.isOperationCallExp)) {
+            if (call.operation?.$refText === 'stay') {
+                this.checkStay(call, accept);
+            }
+        }
+    }
+
+    private checkStay(call: ast.OperationCallExp, accept: ValidationAcceptor): void {
+        const [strength, weight] = call.arguments;
+        const name = ast.isStringExp(strength) ? strength.stringSymbol : ast.isEnumLiteralExp(strength) ? strength.name : undefined;
+        if (name !== undefined && !STRENGTHS.includes(name.toLowerCase())) {
+            accept('error', `'${name}' is not a strength: use ${STRENGTHS.map(s => s.toUpperCase()).join(', ')}.`, { node: strength });
+        }
+        if (weight && !ast.isIntegerExp(weight) && !ast.isRealExp(weight) && !ast.isStringExp(weight)) {
+            accept('error', "The weight of 'stay' must be a literal.", { node: weight });
+        }
+    }
+
+    /** What the compiler of ATLc to Java does not support (ConstraintsCompiler). */
+    private checkConstraint(expression: ast.OclExpression | undefined, accept: ValidationAcceptor): void {
+        if (!expression || ast.isIntegerExp(expression) || ast.isRealExp(expression) || ast.isVariableExp(expression)
+            || ast.isNavigationOrAttributeCallExp(expression)) {
+            return;
+        }
+        // Only around the constraint: the value of a variable is an object, or a part of the constraint
+        const parent = expression.$container;
+        const isOutside = ast.isBinding(parent) || ast.isLetExp(parent) && parent.in_ === expression;
+        if (ast.isLetExp(expression) && isOutside) {
+            const { type, initExpression } = expression.variableDeclaration;
+            if (ast.isNumericType(type)) {
+                this.checkConstraint(initExpression, accept);
+            }
+            this.checkConstraint(expression.in_, accept);
+        } else if (ast.isCollectionExp(expression) && isOutside) {
+            expression.elements.forEach(e => this.checkConstraint(e, accept));
+        } else if (ast.isOperationCallExp(expression) || ast.isCollectionOperationCallExp(expression) || ast.isOperatorCallExp(expression)) {
+            const name = ast.isOperatorCallExp(expression) ? expression.operationName : expression.operation?.$refText;
+            const { source } = expression;
+            if (name === 'toConstant') {
+                return;
+            }
+            if (name === 'var') {
+                if (!ast.isNavigationOrAttributeCallExp(source)) {
+                    accept('error', "'var' can only be called on a property.", { node: expression });
+                }
+            } else if (GENERATED_EXPRESSIONS.includes(name)) {
+                if (!ast.isNavigationOrAttributeCallExp(source) && !ast.isVariableExp(source)) {
+                    accept('error', `'${name}' can only be called on a property or a variable.`, { node: expression });
+                }
+            } else if (name === 'stay') {
+                this.checkConstraint(source, accept);
+            } else {
+                [source, ...expression.arguments].forEach(e => this.checkConstraint(e, accept));
+            }
+        } else {
+            accept('error', 'ATLc cannot compile this expression in a constraint.', { node: expression });
         }
     }
 

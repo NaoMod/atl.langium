@@ -68,7 +68,7 @@ export class TypeChecker {
         if (target.kind !== 'class' || !binding.propertyName) {
             return;
         }
-        const property = this.typing.boundProperty(binding)?.type ?? groupContents(target);
+        const property = this.typing.boundProperty(binding)?.type ?? constraintsOf(target);
         if (property) {
             this.checkAssigned(binding.value, property, `The value of '${binding.propertyName}'`);
         } else if (!target.classifier.isIncomplete) {
@@ -137,9 +137,14 @@ function isSignatureOnly(feature: ast.OclFeature): boolean {
     return ast.isStringExp(body) && body.$cstNode?.text === "'only for typing'";
 }
 
-/** In ATLc, the name of a binding of a group is a label, and its value is what the group contains. */
-function groupContents(target: ClassType): Type | undefined {
-    const property = isConstraintsClass(target, 'ExpressionGroup') ? target.classifier.property('expressions') : undefined;
+/**
+ * In ATLc, the name of a binding of a group is a label, and its value is what the group contains. A single constraint
+ * is the value of a property that the metamodel does not have, such as `value`.
+ */
+function constraintsOf(target: ClassType): Type | undefined {
+    const { name, owner } = target.classifier;
+    const group = isConstraintsClass(target, name) ? owner.classifiers.find(c => c.name === 'ExpressionGroup') : undefined;
+    const property = group?.property('expressions');
     return property && typeOfElement(property);
 }
 

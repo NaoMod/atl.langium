@@ -4,14 +4,14 @@ import { compilerOf, SIGNATURES_SCHEME, visibleUnits } from '../language/atl-sco
 import * as ast from '../language/generated/ast.js';
 import type { Metamodel } from '../metamodel/model.js';
 import { ENGINE_SIGNATURES } from './engine-signatures.js';
-import { ATOL_SIGNATURES, OCL_SIGNATURES } from './signatures.js';
+import { ATLC_SIGNATURES, ATOL_SIGNATURES, OCL_SIGNATURES } from './signatures.js';
 import { Typing } from './typing.js';
 
 /** Gives the types of the units. They are inferred again after each change of the workspace. */
 export class Typings {
 
     private typings = new WeakMap<AstNode, Typing>();
-    private libraries?: Record<'atl' | 'atol', ast.Library>;
+    private libraries?: Record<'atl' | 'atol' | 'atlc', ast.Library>;
 
     constructor(private readonly services: AtlServices) {
         services.shared.workspace.DocumentBuilder.onBuildPhase(DocumentState.IndexedContent, () => {
@@ -31,13 +31,19 @@ export class Typings {
     }
 
     private create(unit: ast.Unit): Typing {
-        this.libraries ??= { atl: this.parse('ATL', OCL_SIGNATURES + ENGINE_SIGNATURES.trimStart()), atol: this.parse('ATOL', ATOL_SIGNATURES) };
-        const { atl, atol } = this.libraries;
-        // The compilers of ATL do not have the operations of ATOL
-        const signatures = compilerOf(unit) ? [atl] : [atl, atol];
+        this.libraries ??= {
+            atl: this.parse('ATL', OCL_SIGNATURES + ENGINE_SIGNATURES.trimStart()),
+            atol: this.parse('ATOL', ATOL_SIGNATURES),
+            atlc: this.parse('ATLc', ATLC_SIGNATURES)
+        };
+        const { atl, atol, atlc } = this.libraries;
+        // The compilers of ATL do not have the operations of ATOL and ATLc
+        const isAtl = compilerOf(unit) !== undefined;
+        const signatures = isAtl ? [atl] : [atl, atol, atlc];
         return new Typing({
             units: visibleUnits(unit),
             signatures,
+            fallback: isAtl ? undefined : atlc,
             metamodel: (node, name) => this.metamodel(node, name, unit, signatures)
         });
     }
