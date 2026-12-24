@@ -1,4 +1,5 @@
-# Branches: build and test. Tags vX.Y.Z: also publish the extension. See "Release" in README.md.
+# Branches: build and test. Tags vX.Y.Z: also publish the extension on Open VSX. GitHub publishes it on
+# the Visual Studio Marketplace: .github/workflows/publish.yml. See "Release" in README.md.
 workflow:
   auto_cancel:
     on_new_commit: interruptible
@@ -16,7 +17,7 @@ default:
     key: npm
     paths: [.npm]
   before_script:
-    # Without the scripts of the packages: the jobs that publish have tokens
+    # Without the scripts of the packages: the job that publishes has a token
     - npm ci --ignore-scripts --no-audit --no-fund --cache .npm --prefer-offline
 
 check:
@@ -40,31 +41,10 @@ check:
     reports:
       junit: junit.xml
 
-.publish:
+open-vsx:
   stage: publish
   rules:
     - if: $CI_COMMIT_TAG
-
-visual-studio-marketplace:
-  extends: .publish
-  id_tokens:
-    ENTRA_ID_TOKEN:
-      aud: api://AzureADTokenExchange
-  script:
-    - |
-      if [ -n "$AZURE_CLIENT_ID" ]; then
-        # vsce exchanges the token of this file for one of Entra
-        export AZURE_FEDERATED_TOKEN_FILE="$(mktemp)"
-        printf %s "$ENTRA_ID_TOKEN" > "$AZURE_FEDERATED_TOKEN_FILE"
-        set -- --azure-credential
-      elif [ -z "$VSCE_PAT" ]; then
-        echo "Set VSCE_PAT, or AZURE_CLIENT_ID and AZURE_TENANT_ID: see README.md"
-        exit 1
-      fi
-      npx vsce publish --skip-duplicate --packagePath vscode/atl-vscode.vsix "$@"
-
-open-vsx:
-  extends: .publish
   script:
     - |
       if [ -z "$OVSX_PAT" ]; then
