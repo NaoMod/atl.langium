@@ -133,6 +133,23 @@ describe('Types', () => {
     });
 });
 
+describe('Operations of ATOL', () => {
+    const helper = (type: string, value: string) => `library L; helper def : f(i : Integer, s : Sequence(Integer)) : ${type} = ${value};`;
+    test.each([
+        ['Integer', 'Tuple {left = i, right = s->size()}->zipWith(l, r | l - r)'],
+        ['Sequence(Integer)', 'Tuple {left = s, right = s}->zipWith(l, r | l + r)'],
+        ['Integer', "Tuple {a = i, b = 'x'}.get('a')"],
+        ['Sequence(Integer)', 's->selectBy(e | e = i)'],
+        ['Sequence(Integer)', 'Sequence {1, i}.__immutable()'],
+        ['Integer', 's->first().asOne(100)'],
+        ['String', "Sequence {'a'}->join(', ')"],
+        ['Integer', 'i.first()']
+    ])('%s: %s', async (type, value) => {
+        expect(await report(helper(type, value))).toEqual([]);
+        expect(await report(helper('Boolean', value))).toHaveLength(1);
+    });
+});
+
 describe('Constraints of ATLc', () => {
     const constraint = (value: string) => `${HEADER} rule A { from a : MMA!C using { i : Integer = 1; r : Real = 1.5; ok : Boolean = true; s : Sequence(Integer) = Sequence {1}; }
         to b : MMB!D, c : Constraints!Constraint (value <- ${value}) }`;

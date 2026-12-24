@@ -242,17 +242,17 @@ export class Typing {
         // the source is a collection of pairs, or a pair of collections
         const part = loop.iterators.indexOf(iterator) === 0 ? 'left' : 'right';
         const zipped = this.zippedCollections(loop);
-        const type = zipped ? zipped[part].element : partsOf(element).get(part);
+        const type = zipped ? elementOf(zipped[part]) : partsOf(element).get(part);
         return type ?? (element === UNKNOWN ? element : this.unknown('unknown-property', loop,
             `zipWith expects tuples with parts left and right, not ${typeToString(element)}.`));
     }
 
-    /** The collections that zipWith gets as Tuple {left = …, right = …}. */
-    private zippedCollections(loop: ast.IteratorExp): Record<'left' | 'right', CollectionType> | undefined {
+    /** What zipWith gets as Tuple {left = …, right = …}: collections, or single values, which are boxes in ATOL. */
+    private zippedCollections(loop: ast.IteratorExp): Record<'left' | 'right', Type> | undefined {
         const parts = partsOf(this.inferredType(loop.source));
         const left = parts.get('left');
         const right = parts.get('right');
-        return left?.kind === 'collection' && right?.kind === 'collection' ? { left, right } : undefined;
+        return left && right && { left, right };
     }
 
     // ---- expressions
@@ -369,8 +369,16 @@ export class Typing {
             case 'collect': return collectionOf(collectKind(source.collection), this.inferredType(iterator.body));
             case 'zipWith': {
                 const zipped = this.zippedCollections(iterator);
-                const kinds = (zipped ? [zipped.left, zipped.right] : [source]).map(c => collectKind(c.collection));
-                return collectionOf(kinds.every(k => k === kinds[0]) ? kinds[0] : 'Collection', this.inferredType(iterator.body));
+                const body = this.inferredType(iterator.body);
+                const zippedTypes: Type[] = zipped ? [zipped.left, zipped.right] : [source];
+                if (zippedTypes.includes(UNKNOWN)) {
+                    return UNKNOWN;
+                }
+                const kinds = zippedTypes.flatMap(t => t.kind === 'collection' ? [collectKind(t.collection)] : []);
+                if (kinds.length === 0) {
+                    return body;
+                }
+                return collectionOf(kinds.every(k => k === kinds[0]) ? kinds[0] : 'Collection', body);
             }
             case 'any': return source.element;
             case 'forAll':
@@ -636,6 +644,8 @@ export class Typing {
                 return source === MODULE && args.length === 2 ? strings[1] === undefined ? UNKNOWN : this.resolvedType(args[0], strings[1]) : undefined;
             // ATOL: select(type)
             case 'select': return argumentMeta && actualSource.kind === 'collection' ? collectionOf(actualSource.collection, argumentMeta) : argumentMeta;
+            // ATOL: the part of a tuple
+            case 'get': return strings[0] === undefined ? undefined : partsOf(source).get(strings[0]);
             // ATOL: collectTo('Rule')
             case 'collectTo': {
                 const rule = this.rulesByName.get(strings[0] ?? '');
