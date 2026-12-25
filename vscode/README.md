@@ -29,7 +29,7 @@ transformation does not declare can be given in the setting `atl.metamodels`:
 ## Compilers
 
 A comment `-- @atlcompiler emftvm` selects the compiler, and with it the rules that are checked.
-Without one, the operations of ATOL and ATLc are known too.
+Without one, the operations of ATOL and ATLc are known too, and the constraints follow the rules of ATLc 3.
 
 ## License
 
