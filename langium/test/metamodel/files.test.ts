@@ -79,6 +79,7 @@ abstract class A<T extends List<T>> extends B<T>, EObject wraps x.Y {
     unique String[0..*] names
     contains unordered B[1..*] bs opposite a keys k
     container C[1] c opposite d
+    refers C[0..1] e
     readonly derived boolean d get { if (true) { return false } }
     refers T t
     op T ^get(int i, unique B[] bs) throws java.lang.Exception { return null }
@@ -91,12 +92,12 @@ enum E { a as "A" = 0, b = -1 c }
 type D<K> wraps java.util.Map<K, List<K>>`);
         expect(dump(file)).toEqual([
             'abstract class A < B, //EObject = x.Y', '  s: //EString duplicates', '  numbers: //EInt[*] duplicates', '  names: //EString[*]',
-            '  bs: B[*] unordered', '  c: C', '  d: //EBoolean duplicates', '  t: any', '  u: ?',
+            '  bs: B[*] unordered', '  c: C', '  e: C', '  d: //EBoolean duplicates', '  t: any', '  u: ?',
             '  get(i: //EInt, bs: B[*]): any duplicates', '  nothing(): nothing duplicates',
             'class B', 'abstract class C', 'enum E {a, A, b, c}', 'datatype D = java.util.Map'
         ]);
         expect(file.packages[0]).toMatchObject({ name: 'm', nsURI: 'http://m' });
-        expect(new Metamodel(file.packages).find('B')!.location!.range.start).toEqual({ line: 19, character: 6 });
+        expect(new Metamodel(file.packages).find('B')!.location!.range.start).toEqual({ line: 20, character: 6 });
     });
 
     test.each([['class A {}', "unexpected 'class' at line 1"], ['package m\nclass A {', 'unexpected end of file']])('%s', (text, message) => {

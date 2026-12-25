@@ -1,5 +1,6 @@
 import { type AstNode, AstUtils, type LangiumDocuments, type ValidationAcceptor, type ValidationChecks } from 'langium';
 import type { Metamodels } from '../metamodel/metamodels.js';
+import { ConstraintChecker } from '../typing/constraint-checker.js';
 import { TypeChecker } from '../typing/type-checker.js';
 import type { Problem } from '../typing/typing.js';
 import type { Typings } from '../typing/typings.js';
@@ -13,9 +14,6 @@ const SINGLE_ITERATORS = ['any', 'collect', 'collectNested', 'isUnique', 'one', 
 /** The strengths that ATLc gives to a constraint. */
 const STRENGTHS = ['required', 'strong', 'medium', 'weak'];
 
-/** The operations that give an expression that another rule creates. */
-const GENERATED_EXPRESSIONS = ['asExp', 'asExpression', 'toExp', 'toExpression'];
-
 /**
  * Register custom validation checks.
  */
@@ -23,7 +21,7 @@ export function registerValidationChecks(services: AtlServices) {
     const registry = services.validation.ValidationRegistry;
     const validator = services.validation.AtlValidator;
     const checks: ValidationChecks<ast.AtlAstType> = {
-        Module: [validator.checkModels, validator.checkRuleNames, validator.checkHelperSignatures, validator.checkTypes],
+        Module: [validator.checkModels, validator.checkRuleNames, validator.checkHelperSignatures, validator.checkTypes, validator.checkConstraints],
         Library: [validator.checkHelperSignatures, validator.checkTypes],
         Query: [validator.checkHelperSignatures, validator.checkTypes],
         OclModelElement: validator.checkThatClassExists,
@@ -38,7 +36,7 @@ export function registerValidationChecks(services: AtlServices) {
         SuperExp: validator.checkSuper,
         OperationCallExp: validator.checkResolveTemp,
         BindingStat: validator.checkAssignment,
-        Binding: validator.checkConstraints
+        Binding: validator.checkStrengths
     };
     registry.register(checks, validator);
 }
@@ -227,20 +225,26 @@ export class AtlValidator {
 
     // ---- constraints of ATLc
 
-    /** The values of these bindings are not computed: ATLc creates the constraints that they describe. */
-    checkConstraints(binding: ast.Binding, accept: ValidationAcceptor): void {
+    /** The strengths of the constraints, for both compilers of ATLc. */
+    checkStrengths(binding: ast.Binding, accept: ValidationAcceptor): void {
         const { type } = binding.$container;
         if (!ast.isOclModelElement(type) || type.metamodel?.$refText !== 'Constraints' || compilerOf(binding)) {
             return;
-        }
-        // A group also has bindings with labels, for the compiler to TCSVG, which accepts other expressions
-        if (['value', 'exp'].includes(binding.propertyName)) {
-            this.checkConstraint(binding.value, accept);
         }
         for (const call of AstUtils.streamAst(binding).filter(ast.isOperationCallExp)) {
             if (call.operation?.$refText === 'stay') {
                 this.checkStay(call, accept);
             }
+        }
+    }
+
+    /** The values of the bindings that give constraints are not computed: the solvers of ATLc use what they describe. */
+    checkConstraints(module: ast.Module, accept: ValidationAcceptor): void {
+        if (compilerOf(module)) {
+            return;
+        }
+        for (const { severity, node, message } of new ConstraintChecker(this.typings.get(module), module).check()) {
+            accept(severity, message, { node });
         }
     }
 
@@ -255,47 +259,6 @@ export class AtlValidator {
         }
     }
 
-    /** What the compiler of ATLc to Java does not support (ConstraintsCompiler). */
-    private checkConstraint(expression: ast.OclExpression | undefined, accept: ValidationAcceptor): void {
-        if (!expression || ast.isIntegerExp(expression) || ast.isRealExp(expression) || ast.isVariableExp(expression)
-            || ast.isNavigationOrAttributeCallExp(expression)) {
-            return;
-        }
-        // Only around the constraint: the value of a variable is an object, or a part of the constraint
-        const parent = expression.$container;
-        const isOutside = ast.isBinding(parent) || ast.isLetExp(parent) && parent.in_ === expression;
-        if (ast.isLetExp(expression) && isOutside) {
-            const { type, initExpression } = expression.variableDeclaration;
-            if (ast.isNumericType(type)) {
-                this.checkConstraint(initExpression, accept);
-            }
-            this.checkConstraint(expression.in_, accept);
-        } else if (ast.isCollectionExp(expression) && isOutside) {
-            expression.elements.forEach(e => this.checkConstraint(e, accept));
-        } else if (ast.isOperationCallExp(expression) || ast.isCollectionOperationCallExp(expression) || ast.isOperatorCallExp(expression)) {
-            const name = ast.isOperatorCallExp(expression) ? expression.operationName : expression.operation?.$refText;
-            const { source } = expression;
-            if (name === 'toConstant') {
-                return;
-            }
-            if (name === 'var') {
-                if (!ast.isNavigationOrAttributeCallExp(source)) {
-                    accept('error', "'var' can only be called on a property.", { node: expression });
-                }
-            } else if (GENERATED_EXPRESSIONS.includes(name)) {
-                if (!ast.isNavigationOrAttributeCallExp(source) && !ast.isVariableExp(source)) {
-                    accept('error', `'${name}' can only be called on a property or a variable.`, { node: expression });
-                }
-            } else if (name === 'stay') {
-                this.checkConstraint(source, accept);
-            } else {
-                [source, ...expression.arguments].forEach(e => this.checkConstraint(e, accept));
-            }
-        } else {
-            accept('error', 'ATLc cannot compile this expression in a constraint.', { node: expression });
-        }
-    }
-
     // ---- types
 
     checkThatClassExists(element: ast.OclModelElement, accept: ValidationAcceptor): void {
@@ -306,7 +269,9 @@ export class AtlValidator {
     }
 
     checkTypes(unit: ast.Unit, accept: ValidationAcceptor): void {
-        const problems = new TypeChecker(this.typings.get(unit)).check(unit);
+        const typing = this.typings.get(unit);
+        const constraints = compilerOf(unit) ? undefined : new ConstraintChecker(typing, unit);
+        const problems = new TypeChecker(typing, constraints).check(unit);
         const isKnown = this.membersOutside(unit);
         for (const problem of problems) {
             const { severity, node, message } = problem;

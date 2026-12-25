@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0
+
+- Follow ATLc 3 in the constraints: `var()` on every kind of reference and its options, `if`, `let`, the iterators and
+  the operations on collections, the helpers, the booleans and the enumerations.
+- Report what the compiler of ATLc 3 rejects there, such as `stay` on a reference without `var()`, or a reference that is
+  a constant in a constraint and a variable in another one.
+- Read the references `[0..1]` of the `.xcore` metamodels as single values.
+
 ## 0.1.0
 
 - Support the whole syntax of ATL.

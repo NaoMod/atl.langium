@@ -15,6 +15,7 @@
 
 import { type AstNode, AstUtils } from 'langium';
 import * as ast from '../language/generated/ast.js';
+import type { ConstraintChecker } from './constraint-checker.js';
 import { ANY, BOOLEAN, type ClassType, collectionOf, conformsTo, isConstraintsClass, mayConformTo, type Type, typeOfElement, typeToString } from './types.js';
 import { type Problem, type Typing, withArticle } from './typing.js';
 
@@ -23,7 +24,8 @@ const PREDICATES = ['select', 'selectBy', 'reject', 'forAll', 'exists', 'any', '
 /** Checks that the values of a unit have the types that are declared or required. */
 export class TypeChecker {
 
-    constructor(private readonly typing: Typing) {
+    /** @param constraints for a unit that ATLc can compile */
+    constructor(private readonly typing: Typing, private readonly constraints?: ConstraintChecker) {
     }
 
     /** The problems of a unit, including those that the inference finds. */
@@ -35,7 +37,9 @@ export class TypeChecker {
                 this.typing.inferredType(node);
             }
         });
-        return this.typing.problems.filter(p => AstUtils.findRootNode(p.node) === unit);
+        return this.typing.problems.filter(p => AstUtils.findRootNode(p.node) === unit
+            // ATLc does not use the kinds that are declared there
+            && !(p.kind === 'collection-kind' && this.constraints?.isInConstraint(p.node)));
     }
 
     private checkNode(node: AstNode): void {
@@ -95,6 +99,10 @@ export class TypeChecker {
         const inferred = this.typing.inferredType(expression);
         const actual = isAssigned ? flatten(inferred) : inferred;
         if (conformsTo(actual, expected)) {
+            return;
+        }
+        // a condition on each element of a collection
+        if (expected === BOOLEAN && actual.kind === 'collection' && actual.element === BOOLEAN && this.constraints?.isInConstraint(expression)) {
             return;
         }
         const onlyKindsDiffer = conformsTo(actual, expected, true);

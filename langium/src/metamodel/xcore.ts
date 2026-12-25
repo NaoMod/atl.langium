@@ -3,7 +3,7 @@ import { TextDocument } from 'vscode-languageserver-textdocument';
 import { Classifier, type ExternalResolver, type Location, type MetamodelFile, type Package, type TypedElement } from './model.js';
 import { ECORE_URI } from './ecore-metamodel.js';
 
-const TOKEN = /\/\/[^\n]*|\/\*[^]*?\*\/|\s+|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\^?[\p{L}_$][\p{L}\p{N}_$]*|-?\d[\w.]*|\.\.|[^])/gu;
+const TOKEN = /\/\/[^\n]*|\/\*[^]*?\*\/|\s+|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\^?[\p{L}_$][\p{L}\p{N}_$]*|-?\d\w*(?:\.\w+)?|\.\.|[^])/gu;
 
 /** The types that Xcore knows without any import, and the data type of Ecore that each one is. */
 const BUILT_IN: Record<string, string> = {

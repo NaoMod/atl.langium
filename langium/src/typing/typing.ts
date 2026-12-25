@@ -207,6 +207,22 @@ export class Typing {
         return `helper ${context === MODULE ? '' : `context ${typeToString(context)} `}def: ${feature.name}${parameters} : ${typeToString(this.resultSignature(feature))}`;
     }
 
+    /** Whether a helper only declares an operation of the language. */
+    isSignature(feature: ast.OclFeature): boolean {
+        return this.context.signatures.includes(AstUtils.findRootNode(feature) as ast.Unit);
+    }
+
+    /** Whether a helper has another definition for some of the values of its context. */
+    isRedefined(feature: ast.OclFeature): boolean {
+        const context = this.contextType(feature);
+        const others: ast.OclFeature[] = ast.isAttribute(feature) ? this.attributes.get(feature.name) ?? []
+            : (this.operations.get(feature.name) ?? []).filter(o => o.parameters.length === feature.parameters.length);
+        return !isUnknownOrVoid(context) && others.some(o => {
+            const other = this.contextType(o);
+            return !this.isSignature(o) && !isUnknownOrVoid(other) && !sameType(other, context) && conformsTo(other, context);
+        });
+    }
+
     /** Guards against a type that depends on itself. */
     private declaredOrInferred(declaration: AstNode, type: ast.OclType | undefined, value: ast.OclExpression | undefined): Type {
         if (type && !(ast.isOclModelElement(type) && type.metamodel?.$refText === INFERRED)) {

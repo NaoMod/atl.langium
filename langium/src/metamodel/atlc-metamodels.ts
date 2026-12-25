@@ -36,7 +36,7 @@ class ExpressionGroup extends Expression {
 
 class CompositeExp extends Expression {
 	String operatorName
-	refers Expression[1..*] arguments
+	refers local Expression[1..*] arguments
 }
 
 class Constraint extends CompositeExp {
@@ -48,10 +48,53 @@ class VariableExp extends Expression {
 	String propertyName
 	boolean isConstant
 	boolean isVector
+	// a constant, unless another constraint uses the same property as a variable
+	boolean isConstantByDefault
+	// the source is a box of at most one object: the value is undefined without it
+	boolean isOptional
+	// the source is a set or an ordered set, to which adding an element twice changes nothing
+	boolean ^isSet
 }
 
 class VariableRelationExp extends VariableExp {
 	String relationName
+	// options of var(), or null: the greatest number of targets, and the name of the encoding
+	Integer max
+	String encoding
+	// in the same transformation, the relations without var() that may be the opposite of this one, as "name location"
+	String[] constantReads
+}
+
+// a property of the elements of its argument, which depends on a relation variable
+class NavigationExp extends CompositeExp {
+	String propertyName
+	// with toConstant(): the value before the resolution, for each element
+	boolean isConstant
+	// with var(): its options are those of VariableRelationExp
+	boolean isVariable
+	Integer max
+	String encoding
+	String[] constantReads
+}
+
+// an iterator of OCL on a collection, its argument
+class IteratorExp extends CompositeExp {
+	// java.util.function.Function from an element to an Expression
+	JavaObject body
+	// whether the elements given to the function are expressions, which is the case of the numbers, instead of objects
+	boolean isOnExpressions
+}
+
+// in the simple constraints: a collection, whose arguments are elements, or collections of elements
+class ElementsExp extends CompositeExp {
+	boolean isOrdered
+	// as in VariableExp
+	boolean ^isSet
+}
+
+// in the simple constraints: a number that a solver computes, given to the function of an IteratorExp
+class ElementExp extends Expression {
+	JavaObject value
 }
 
 class ConstantExp extends Expression {}

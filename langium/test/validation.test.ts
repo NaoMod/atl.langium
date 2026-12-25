@@ -154,21 +154,20 @@ describe('Constraints of ATLc', () => {
     const constraint = (value: string) => `${HEADER} rule A { from a : MMA!C using { i : Integer = 1; r : Real = 1.5; ok : Boolean = true; s : Sequence(Integer) = Sequence {1}; }
         to b : MMB!D, c : Constraints!Constraint (value <- ${value}) }`;
     test.each([
-        "i.stay('WEAK')", "i.stay('strong', 2)", 'i.stay(#MEDIUM)', 'r.suggest(2)',
+        "a.x.stay('WEAK')", "a.x.stay('strong', 2)", 'a.x.stay(#MEDIUM)', 'r.suggest(2)',
         'r.dist(i) + i.sqr() + r.mod(3) <= i.neg()', '(i = 1).reify() + 1 = 2', 'ok.imp(ok)',
         's.allDifferent()', 's.toConstant().allDifferentExcept0()', 'i.allDifferent(r, 3)', 'i.elementOf(2, 5, 7)',
         's.".*"(s.toConstant()).sum() = 3', 's.product() = i.".+"(2)', 's.".<="(3)',
-        'let x : Integer = i + 1 in x >= 2 and x <= 5', 'a.x.asExp() = a.y.var()'
+        'let x : Integer = i + 1 in x >= 2 and x <= 5', 'if ok then i = 1 else i = 2 endif', 'i = s->select(e | e > 1)->first()', 'a.x.asExp() = a.y.var()'
     ])('accepted: %s', async value => {
         expect(await report(constraint(value))).toEqual([]);
     });
     test.each([
-        ["i.stay('WEEK')", ["E 'WEEK' is not a strength: use REQUIRED, STRONG, MEDIUM, WEAK."]],
-        ["i.stay('WEAK', i)", ["E The weight of 'stay' must be a literal."]],
-        ['i.var() = 1', ["E 'var' can only be called on a property."]],
+        ["a.x.stay('WEEK')", ["E 'WEEK' is not a strength: use REQUIRED, STRONG, MEDIUM, WEAK."]],
+        ["a.x.stay('WEAK', i)", ["E The weight of 'stay' must be a literal."]],
+        ['i.var() = 1', ["E 'var' must be called on a reference."]],
         ['(i + 1).asExp() = 1', ["E 'asExp' can only be called on a property or a variable."]],
-        ['if ok then i = 1 else i = 2 endif', ['E ATLc cannot compile this expression in a constraint.']],
-        ['i = s->select(e | e > 1)->first()', ['E ATLc cannot compile this expression in a constraint.']]
+        ["i.stay('WEAK')", ["E 'stay' needs a variable: use var() before it."]]
     ])('%s', async (value, expected) => {
         expect(await report(constraint(value))).toEqual(expected);
     });
