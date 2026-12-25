@@ -198,9 +198,14 @@ context Set(TP!E) def: __immutable() : Set(TP!E)
 context Bag(TP!E) def: __immutable() : Bag(TP!E)
 context TP!E def: concat(o : OclAny) : TP!E
 context Collection(TP!L) def: zip(o : Collection(TP!R)) : Collection(TupleType(left:TP!L, right:TP!R))
+context Integer def: toConstant() : Integer
 context Real def: toConstant() : Real
-context Real def: stay(strength : String) : Boolean
-context Real def: stay(strength : String, weight : Integer) : Boolean
+context TP!E def: toConstant() : TP!E
+context TP!E def: var() : TP!E
+context TP!E def: var(options : OclAny) : TP!E
+context TP!E def: stay() : Boolean
+context TP!E def: stay(strength : String) : Boolean
+context TP!E def: stay(strength : String, weight : Integer) : Boolean
 context Collection(Integer) def: "-"() : Collection(Integer)
 context Collection(Integer) def: "-"(o : Integer) : Collection(Integer)
 context Collection(Integer) def: "-"(o : Collection(Integer)) : Collection(Integer)
@@ -239,8 +244,8 @@ context Collection(Real) def: "-"(o : Integer) : Collection(Real)
 context Collection(Real) def: "-"(o : Collection(Integer)) : Collection(Real)
 context Collection(Real) def: "+"(o : Integer) : Collection(Real)
 context Collection(Real) def: "+"(o : Collection(Integer)) : Collection(Real)
-context Collection(Real) def: "/"(o : Collection(Integer)) : Collection(Collection(Real))
-context Collection(Real) def: "/"(o : Integer) : Collection(Collection(Real))
+context Collection(Real) def: "/"(o : Collection(Integer)) : Collection(Real)
+context Collection(Real) def: "/"(o : Integer) : Collection(Real)
 context Collection(String) def: join(sep : String) : String
 `;
 
@@ -263,16 +268,9 @@ context Real def: "^"(o : Real) : Real
 context Boolean def: imp(o : Boolean) : Boolean
 context Boolean def: reify() : Integer
 context Collection(Boolean) def: reify() : Collection(Integer)
-context Real def: stay() : Boolean
-context Real def: stay(strength : OclAny) : Boolean
-context Real def: stay(strength : OclAny, weight : Real) : Boolean
-context Collection(Real) def: stay() : Boolean
-context Collection(Real) def: stay(strength : OclAny) : Boolean
-context Collection(Real) def: stay(strength : OclAny, weight : Real) : Boolean
-context Real def: suggest(value : Real) : Boolean
-context Collection(Real) def: suggest(value : OclAny) : Boolean
-context TP!E def: toConstant() : TP!E
-context TP!E def: var() : TP!E
+context OclAny def: stay(strength : OclAny) : Boolean
+context OclAny def: stay(strength : OclAny, weight : Real) : Boolean
+context OclAny def: suggest(value : OclAny) : Boolean
 context OclAny def: asExp() : TP!Unknown
 context OclAny def: asExpression() : TP!Unknown
 context OclAny def: toExp() : TP!Unknown
@@ -286,6 +284,7 @@ context Collection(OclAny) def: allDifferent(others : OclAny) : Boolean
 context Real def: allDifferent(others : OclAny) : Boolean
 context Collection(OclAny) def: allDifferentExcept0(others : OclAny) : Boolean
 context Real def: allDifferentExcept0(others : OclAny) : Boolean
+context Collection(Integer) def: binPacking(others : OclAny) : Boolean
 context Real def: elementOf(others : Real) : Boolean
 context Real def: includes(others : Real) : Boolean
 context Collection(Integer) def: sqr() : Collection(Integer)
@@ -294,6 +293,32 @@ context Collection(Integer) def: neg() : Collection(Integer)
 context Collection(Real) def: neg() : Collection(Real)
 context Collection(Integer) def: abs() : Collection(Integer)
 context Collection(Real) def: abs() : Collection(Real)
+context Integer def: "+"(o : Collection(Integer)) : Collection(Integer)
+context Integer def: "-"(o : Collection(Integer)) : Collection(Integer)
+context Integer def: "*"(o : Collection(Integer)) : Collection(Integer)
+context Integer def: "div"(o : Collection(Integer)) : Collection(Integer)
+context Integer def: "mod"(o : Collection(Integer)) : Collection(Integer)
+context Real def: "+"(o : Collection(Real)) : Collection(Real)
+context Real def: "-"(o : Collection(Real)) : Collection(Real)
+context Real def: "*"(o : Collection(Real)) : Collection(Real)
+context Real def: "/"(o : Collection(Real)) : Collection(Real)
+context Real def: "<"(o : Collection(Real)) : Collection(Boolean)
+context Real def: "<="(o : Collection(Real)) : Collection(Boolean)
+context Real def: ">"(o : Collection(Real)) : Collection(Boolean)
+context Real def: ">="(o : Collection(Real)) : Collection(Boolean)
+context Collection(Boolean) def: "and"(o : OclAny) : Boolean
+context Boolean def: "and"(o : Collection(Boolean)) : Boolean
+context Collection(Boolean) def: "or"(o : OclAny) : Boolean
+context Boolean def: "or"(o : Collection(Boolean)) : Boolean
+context Collection(Boolean) def: "xor"(o : OclAny) : Boolean
+context Boolean def: "xor"(o : Collection(Boolean)) : Boolean
+context Collection(Boolean) def: "implies"(o : OclAny) : Boolean
+context Boolean def: "implies"(o : Collection(Boolean)) : Boolean
+context Collection(Boolean) def: "not"() : Boolean
+context Collection(Integer) def: min() : Integer
+context Collection(Real) def: min() : Real
+context Collection(Integer) def: max() : Integer
+context Collection(Real) def: max() : Real
 context Collection(Integer) def: min(o : Integer) : Collection(Integer)
 context Collection(Real) def: min(o : Real) : Collection(Real)
 context Collection(Integer) def: min(o : Collection(Integer)) : Collection(Integer)
